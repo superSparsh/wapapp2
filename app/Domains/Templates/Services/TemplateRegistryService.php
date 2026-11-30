@@ -103,6 +103,11 @@ class TemplateRegistryService
                         'header_text' => (string) ($preview['header_text'] ?? ''),
                         'header_image' => $preview['header_image'] ?? null,
                         'header_video' => $preview['header_video'] ?? null,
+                        'header_document' => $preview['header_document'] ?? null,
+                        'header_document_name' => $preview['header_document_name'] ?? null,
+                        'header_audio' => $preview['header_audio'] ?? null,
+                        'header_media_path' => $preview['header_media_path'] ?? null,
+                        'header_media_url' => $preview['header_media_url'] ?? null,
                         'buttons' => is_array($preview['buttons'] ?? null) ? $preview['buttons'] : [],
                     ],
                 ];

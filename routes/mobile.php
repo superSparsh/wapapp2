@@ -77,6 +77,8 @@ Route::prefix('v1/mobile')->middleware('jwt.auth')->group(function (): void {
         Route::get('window-status', [MobileInboxController::class, 'windowStatus']);
         Route::get('media/{path}', [MobileInboxController::class, 'showMedia'])
             ->where('path', '.*');
+        Route::get('templates/media/{path}', [MobileInboxController::class, 'showTemplateMedia'])
+            ->where('path', '.*');
 
         Route::get('contacts', [MobileInboxController::class, 'getContacts']);
         Route::post('contacts', [MobileInboxController::class, 'addContact']);

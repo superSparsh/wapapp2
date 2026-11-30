@@ -18,6 +18,7 @@ use App\Domains\Inbox\Services\InboxService;
 use App\Domains\Inbox\Services\MessagingWindowService;
 use App\Domains\MobileApi\Services\MobileLineResolver;
 use App\Domains\MobileApi\Support\MobileInboxPresenter;
+use App\Domains\Templates\Services\TemplateMediaService;
 use App\Domains\Templates\Services\TemplateRegistryService;
 use App\Support\PhoneNormalizer;
 use App\Enums\ConversationResponseType;
@@ -51,6 +52,7 @@ class MobileInboxController extends Controller
         private readonly TemplateRegistryService $templates,
         private readonly MessagingWindowService $windowService,
         private readonly InboxMediaService $mediaService,
+        private readonly TemplateMediaService $templateMediaService,
     ) {}
 
     /**
@@ -60,6 +62,15 @@ class MobileInboxController extends Controller
     public function showMedia(string $path): StreamedResponse
     {
         return $this->mediaService->stream($path);
+    }
+
+    /**
+     * GET /mobile/inbox/templates/media/{path}
+     * JWT-auth template header media (web /templates/media needs session).
+     */
+    public function showTemplateMedia(string $path): StreamedResponse
+    {
+        return $this->templateMediaService->stream($path);
     }
 
     public function getAssignedNumbers(): JsonResponse
@@ -680,6 +691,30 @@ class MobileInboxController extends Controller
                     }
                 }
 
+                $mediaPath = is_string($preview['header_media_path'] ?? null)
+                    ? trim((string) $preview['header_media_path'])
+                    : '';
+                $headerType = strtolower(trim((string) ($preview['header_type'] ?? 'none')));
+                $resolvedMedia = $this->resolveMobileHeaderMedia(
+                    $preview['header_image']
+                        ?? $preview['header_video']
+                        ?? $preview['header_document']
+                        ?? $preview['header_audio']
+                        ?? null,
+                    $mediaPath,
+                    $preview['header_media_url'] ?? null,
+                );
+                $headerImage = $headerType === 'image' ? $resolvedMedia : null;
+                $headerVideo = $headerType === 'video' ? $resolvedMedia : null;
+                $headerDocument = $headerType === 'document' ? $resolvedMedia : null;
+                $headerAudio = $headerType === 'audio' ? $resolvedMedia : null;
+                if (is_array($preview)) {
+                    $preview['header_image'] = $headerImage;
+                    $preview['header_video'] = $headerVideo;
+                    $preview['header_document'] = $headerDocument;
+                    $preview['header_audio'] = $headerAudio;
+                }
+
                 return [
                     'id' => $row['id'] ?? null,
                     'uid' => $row['uid'] ?? null,
@@ -695,12 +730,88 @@ class MobileInboxController extends Controller
                     'buttons' => $buttons,
                     'header_type' => $preview['header_type'] ?? 'none',
                     'header_text' => $preview['header_text'] ?? '',
-                    'header_image' => $preview['header_image'] ?? null,
-                    'header_video' => $preview['header_video'] ?? null,
+                    'header_image' => $headerImage,
+                    'header_video' => $headerVideo,
+                    'header_document' => $headerDocument,
+                    'header_document_name' => $preview['header_document_name'] ?? null,
+                    'header_audio' => $headerAudio,
                     'preview' => $preview,
                 ];
             })->values()->all(),
         ]);
+    }
+
+    /**
+     * Mobile cannot use cookie-gated /templates/media routes.
+     * Prefer public https CDN URL, else JWT stream from media_path, else rewrite preview URL.
+     */
+    private function resolveMobileHeaderMedia(
+        mixed $previewUrl,
+        string $mediaPath,
+        mixed $mediaUrl,
+    ): ?string {
+        // 1) Public https provider/CDN URL (typical for newly approved templates).
+        if (is_string($mediaUrl)) {
+            $cdn = trim($mediaUrl);
+            if (
+                $cdn !== ''
+                && preg_match('#^https?://#i', $cdn) === 1
+                && ! str_contains($cdn, '$(')
+                && ! str_contains($cdn, '/templates/media/')
+                && ! str_contains($cdn, '/mobile/inbox/templates/media/')
+            ) {
+                return $cdn;
+            }
+        }
+
+        // 2) Local path → JWT mobile stream (works without public storage symlink).
+        if ($mediaPath !== '') {
+            return url('/api/v1/mobile/inbox/templates/media/'.ltrim($mediaPath, '/'));
+        }
+
+        // 3) Rewrite cookie-gated preview URLs.
+        return $this->toMobileTemplateMediaUrl($previewUrl);
+    }
+
+    /**
+     * Cookie-gated /templates/media/{path} does not work with mobile JWT.
+     * Rewrite to JWT mobile template media stream.
+     */
+    private function toMobileTemplateMediaUrl(mixed $url): ?string
+    {
+        if (! is_string($url) || trim($url) === '') {
+            return null;
+        }
+
+        $raw = trim($url);
+
+        if (preg_match('#/templates/media/(.+)$#', $raw, $matches) === 1) {
+            $path = ltrim(rawurldecode($matches[1]), '/');
+
+            return url('/api/v1/mobile/inbox/templates/media/'.$path);
+        }
+
+        // Public storage path for template headers → JWT stream (symlink may be missing).
+        if (preg_match('#/storage/(templates/.+)$#', $raw, $matches) === 1) {
+            return url('/api/v1/mobile/inbox/templates/media/'.ltrim($matches[1], '/'));
+        }
+
+        // Already a mobile JWT media URL
+        if (str_contains($raw, '/mobile/inbox/templates/media/')) {
+            return $raw;
+        }
+
+        if (! str_starts_with($raw, 'http://') && ! str_starts_with($raw, 'https://')) {
+            $path = ltrim($raw, '/');
+            if (str_starts_with($path, 'templates/')) {
+                return url('/api/v1/mobile/inbox/templates/media/'.$path);
+            }
+            if (str_starts_with($path, 'storage/templates/')) {
+                return url('/api/v1/mobile/inbox/templates/media/'.substr($path, strlen('storage/')));
+            }
+        }
+
+        return $raw;
     }
 
     /**
@@ -1169,15 +1280,18 @@ class MobileInboxController extends Controller
     private function conversationQuery(Request $request, bool $unreadOnly = false): \Illuminate\Database\Eloquent\Builder
     {
         $line = $this->lines->resolve($request->input('whatsapp_number'));
-        $lookbackDays = $request->integer('days') ?: ($request->integer('months') ? $request->integer('months') * 30 : 90);
-        $lookbackDays = max(1, min(365, $lookbackDays));
+        // Match web inbox defaults/allowed lookbacks (1, 3, 7, 90, 180, 365).
+        $allowed = config('inbox.allowed_lookback_days', [1, 3, 7, 90, 180, 365]);
+        $lookbackDays = $request->integer('days')
+            ?: ($request->integer('months') ? $request->integer('months') * 30 : 0);
+        if ($lookbackDays <= 0 || ! in_array($lookbackDays, $allowed, true)) {
+            $lookbackDays = (int) config('inbox.default_lookback_days', 7);
+        }
 
         $query = Conversation::query()
             ->where('whatsapp_line_id', $line->id)
-            ->where(function ($builder) use ($lookbackDays): void {
-                $builder->where('last_message_at', '>=', now()->subDays($lookbackDays))
-                    ->orWhereNull('last_message_at');
-            })
+            // Do NOT include null last_message_at — that made date filters look broken.
+            ->where('last_message_at', '>=', now()->subDays($lookbackDays))
             ->with(['latestMessage'])
             ->orderByDesc('last_message_at')
             ->orderByDesc('id');

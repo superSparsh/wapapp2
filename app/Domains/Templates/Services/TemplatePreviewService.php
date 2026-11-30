@@ -80,8 +80,15 @@ class TemplatePreviewService
         $headerDocument = null;
         $headerAudio = null;
         $headerDocumentName = null;
-        $headerType = (string) ($payload['header']['type'] ?? 'none');
-        $mediaPath = $payload['header']['media_path'] ?? null;
+        $headerType = strtolower(trim((string) ($payload['header']['type'] ?? 'none')));
+        $headerType = match ($headerType) {
+            'img' => 'image',
+            'doc' => 'document',
+            default => $headerType,
+        };
+        $mediaPath = filled($payload['header']['media_path'] ?? null)
+            ? ltrim((string) $payload['header']['media_path'], '/')
+            : null;
         $mediaUrl = $this->resolveMediaUrl(
             isset($payload['header']['media_url']) ? (string) $payload['header']['media_url'] : null,
         );
@@ -91,29 +98,35 @@ class TemplatePreviewService
             || preg_match('/\{\{[a-zA-Z0-9_]+\}\}/', (string) $mediaUrl) === 1
         );
 
-        // Prefer local media_path (auth preview route) over remote media_url so edit
-        // previews stay reliable when OSS/public URLs are unavailable in-browser.
+        // Prefer a public https media_url (provider/CDN) when available — mobile JWT cannot
+        // use cookie-gated /templates/media routes. Fall back to local previewUrl(media_path).
         // Dynamic $(variable) media URLs stay as placeholders (legacy parity).
+        $resolveHeaderMedia = function () use ($dynamicHeaderMedia, $mediaPath, $mediaUrl): ?string {
+            if ($dynamicHeaderMedia) {
+                return null;
+            }
+            if (filled($mediaUrl) && preg_match('#^https?://#i', (string) $mediaUrl) === 1
+                && ! str_contains((string) $mediaUrl, '/templates/media/')) {
+                return (string) $mediaUrl;
+            }
+            if (filled($mediaPath)) {
+                return $this->mediaService->previewUrl((string) $mediaPath);
+            }
+            if (filled($mediaUrl)) {
+                return (string) $mediaUrl;
+            }
+
+            return null;
+        };
+
         if ($headerType === 'image' && (filled($mediaPath) || filled($mediaUrl))) {
-            $headerImage = $dynamicHeaderMedia
-                ? null
-                : (filled($mediaPath)
-                    ? $this->mediaService->previewUrl((string) $mediaPath)
-                    : $mediaUrl);
+            $headerImage = $resolveHeaderMedia();
         }
         if ($headerType === 'video' && (filled($mediaPath) || filled($mediaUrl))) {
-            $headerVideo = $dynamicHeaderMedia
-                ? null
-                : (filled($mediaPath)
-                    ? $this->mediaService->previewUrl((string) $mediaPath)
-                    : $mediaUrl);
+            $headerVideo = $resolveHeaderMedia();
         }
         if ($headerType === 'document' && (filled($mediaPath) || filled($mediaUrl))) {
-            $headerDocument = $dynamicHeaderMedia
-                ? null
-                : (filled($mediaPath)
-                    ? $this->mediaService->previewUrl((string) $mediaPath)
-                    : $mediaUrl);
+            $headerDocument = $resolveHeaderMedia();
             $headerDocumentName = trim((string) (
                 $payload['header']['doc_name']
                 ?? $payload['header']['media_name']
@@ -124,11 +137,7 @@ class TemplatePreviewService
             }
         }
         if ($headerType === 'audio' && (filled($mediaPath) || filled($mediaUrl))) {
-            $headerAudio = $dynamicHeaderMedia
-                ? null
-                : (filled($mediaPath)
-                    ? $this->mediaService->previewUrl((string) $mediaPath)
-                    : $mediaUrl);
+            $headerAudio = $resolveHeaderMedia();
         }
 
         // Authentication template preview data
@@ -275,6 +284,8 @@ class TemplatePreviewService
             'button_mode' => $buttonMode,
             'is_opt_out' => $isOptOut,
             'header_image' => $headerImage,
+            'header_media_path' => $mediaPath,
+            'header_media_url' => $mediaUrl,
             'header_media_variable' => $dynamicHeaderMedia ? (string) $mediaUrl : null,
             'rejection_reason' => $template->rejection_reason,
             'is_carousel' => $isCarousel,

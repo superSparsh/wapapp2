@@ -126,10 +126,14 @@ class FcmPushService
             $data = [
                 'type' => 'inbox_new_message',
                 'conversation_id' => (string) $conversation->id,
+                'sub_reply_id' => (string) $conversation->id,
                 'conversation_uuid' => (string) ($conversation->uuid ?? $conversation->id),
                 'message_id' => (string) $message->id,
                 'contact_phone' => (string) ($conversation->contact_phone ?? ''),
+                'phone_number' => (string) ($conversation->contact_phone ?? ''),
                 'contact_name' => (string) ($conversation->contact_name ?? ''),
+                'whatsapp_number' => (string) ($conversation->line_phone ?? ''),
+                'line_phone' => (string) ($conversation->line_phone ?? ''),
                 // Flutter often reads these for the tray text (avoid hardcoded fallbacks).
                 'title' => $title,
                 'body' => $body,
