@@ -1,5 +1,5 @@
 <x-layouts.guest title="Two-Factor Authentication - WapApp">
-    <main class="flex min-h-screen items-center justify-center p-4 sm:p-8">
+    <main class="flex min-h-dvh items-center justify-center p-4 sm:p-8">
         <div class="w-full max-w-[520px] rounded-2xl bg-elevated p-5 sm:rounded-[24px] sm:p-8 md:p-12">
             <x-auth.two-factor-logo />
 

@@ -22,7 +22,7 @@
 
 <div
   id="user-panel"
-  class="absolute right-0 top-[calc(100%+8px)] z-50 hidden w-[320px] overflow-hidden rounded-2xl bg-elevated px-4 py-3 shadow-[0px_8px_24px_rgba(0,0,0,0.12)]"
+  class="absolute right-0 top-[calc(100%+8px)] z-50 hidden w-[min(320px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl bg-elevated px-4 py-3 shadow-[0px_8px_24px_rgba(0,0,0,0.12)]"
   role="menu"
 >
   <div class="flex items-center gap-3 rounded-md p-3">

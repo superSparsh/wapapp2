@@ -1283,8 +1283,8 @@ body.builder-fullscreen > .flex > div > .min-h-0 > main > .flex > .flex-col:firs
 
 .app-toast-container {
     position: fixed;
-    top: 1rem;
-    right: 1rem;
+    top: max(1rem, env(safe-area-inset-top, 0px));
+    right: max(1rem, env(safe-area-inset-right, 0px));
     z-index: 1300;
     display: flex;
     width: min(100vw - 2rem, 24rem);
@@ -1497,4 +1497,101 @@ body:has(#chatbot-react-root) .ant-message {
 .dashboard-refresh-flash {
     animation: dashboard-refresh-flash 0.9s ease-out;
     border-radius: 0.75rem;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Global mobile / PWA shell                                                  */
+/* -------------------------------------------------------------------------- */
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body[data-app-shell] {
+    /* Fallback for browsers without dvh support */
+    height: 100vh;
+    max-height: 100vh;
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+}
+
+[data-app-header] {
+    padding-top: env(safe-area-inset-top, 0px);
+}
+
+[data-app-main] {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+[data-mobile-sidebar] {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (max-width: 1023px) {
+    /* Keep wide tables/toolbars inside the viewport instead of blowing the page sideways. */
+    [data-app-main] {
+        overflow-x: hidden;
+    }
+
+    [data-app-main] table {
+        max-width: none;
+    }
+
+    /* Compact sticky page chrome */
+    [data-app-header] {
+        min-height: 3.5rem;
+    }
+
+    /* Soften oversized auth feature carousels on phones */
+    [data-auth-features-carousel] {
+        display: none !important;
+    }
+
+    /* Cookie / legal banners clear the home indicator */
+    [data-legal-cookie-banner] {
+        padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    /* Toast stack clears the home indicator */
+    .app-toast-stack,
+    [data-toast-root],
+    [data-app-toasts],
+    .app-toast {
+        max-width: min(24rem, calc(100vw - 1.5rem));
+    }
+
+    /* Confirm / generic dialogs: stay on-screen */
+    [data-confirm-dialog] .fixed,
+    [role='dialog'].fixed {
+        overscroll-behavior: contain;
+    }
+
+    /* Touch: avoid accidental double-tap zoom on controls */
+    button,
+    [role='button'],
+    a.fd-btn,
+    .fd-btn {
+        touch-action: manipulation;
+    }
+
+    /* Forms: full-width primary actions feel better on phone */
+    form[data-2fa-form] button[type='submit'],
+    form[data-login-otp-form] button[type='submit'] {
+        width: 100%;
+    }
+}
+
+/* Standalone PWA: slightly tighter header chrome */
+@media (display-mode: standalone) {
+    [data-app-header] {
+        padding-top: max(0.25rem, env(safe-area-inset-top, 0px));
+    }
+
+    [data-app-main] {
+        padding-bottom: max(0.25rem, env(safe-area-inset-bottom, 0px));
+    }
 }

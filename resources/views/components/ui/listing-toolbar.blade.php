@@ -22,7 +22,7 @@
 <form
   method="{{ $method }}"
   action="{{ $action }}"
-  class="flex w-full flex-wrap items-center justify-between gap-3"
+  class="flex w-full min-w-0 flex-wrap items-center justify-between gap-2 sm:gap-3"
   data-listing-toolbar
   {{ $attributes }}
 >
@@ -34,11 +34,11 @@
       <input type="hidden" name="{{ $directionName }}" value="{{ $currentDirection }}" data-listing-sort-direction>
 
       <div class="flex shrink-0 items-center gap-2">
-        <div class="size-4 shrink-0 border-[1.5px] border-solid border-border-light bg-elevated"></div>
-        <span class="text-sm font-semibold leading-[1.4] whitespace-nowrap text-primary-2">Sort by</span>
+        <div class="hidden size-4 shrink-0 border-[1.5px] border-solid border-border-light bg-elevated sm:block"></div>
+        <span class="text-xs font-semibold leading-[1.4] whitespace-nowrap text-primary-2 sm:text-sm">Sort by</span>
       </div>
 
-      <div class="w-[148px] shrink-0" data-listing-sort-wrap>
+      <div class="min-w-0 w-full max-w-[148px] shrink-0 sm:w-[148px]" data-listing-sort-wrap>
         <x-ui.select
           variant="listing"
           data-listing-sort
@@ -63,7 +63,7 @@
 
     {{ $filters ?? '' }}
 
-    <div class="flex w-[220px] shrink-0 items-center gap-2 overflow-hidden rounded-lg bg-elevated px-2.5 py-2">
+    <div class="flex min-w-0 w-full max-w-none flex-1 items-center gap-2 overflow-hidden rounded-lg bg-elevated px-2.5 py-2 sm:w-[220px] sm:max-w-[220px] sm:flex-none">
       <img src="{{ asset('images/automation/search.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
       <input
         type="search"
@@ -78,7 +78,7 @@
   </div>
 
   @if (isset($actions))
-    <div class="flex shrink-0 items-center gap-3">
+    <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:gap-3">
       {{ $actions }}
     </div>
   @endif

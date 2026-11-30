@@ -4,7 +4,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="preview-business-name" content="{{ \App\Support\PreviewBusinessName::resolve() }}">
     <title>{{ $title ?? config('app.name', 'WapApp') }}</title>
@@ -29,7 +29,8 @@
     @stack('head-scripts')
 </head>
 <body
-    class="h-screen overflow-hidden bg-surface font-display text-text-primary antialiased"
+    class="h-dvh max-h-dvh overflow-hidden bg-surface font-display text-text-primary antialiased"
+    data-app-shell
     @if (tenancy()->initialized)
       data-inbox-unread-url="{{ route('inbox.api.unread-count') }}"
       data-inbox-tenant-id="{{ tenant('id') }}"
@@ -37,11 +38,11 @@
       data-inbox-notify-icon="{{ asset('images/tittu-logo.jpeg') }}"
     @endif
 >
-    <div class="flex h-screen">
-        <div class="relative hidden h-screen shrink-0 overflow-visible lg:block">
+    <div class="flex h-dvh max-h-dvh min-h-0">
+        <div class="relative hidden h-dvh shrink-0 overflow-visible lg:block">
             <x-app.sidebar :active="$active ?? ''" :mobile="false" />
         </div>
-        <div id="mobile-sidebar" class="fixed inset-y-0 left-0 z-50 w-[243px] -translate-x-full overflow-hidden transition-transform lg:hidden">
+        <div id="mobile-sidebar" class="fixed inset-y-0 left-0 z-50 w-[min(243px,85vw)] -translate-x-full overflow-hidden transition-transform lg:hidden" data-mobile-sidebar>
             <x-app.sidebar :active="$active ?? ''" :mobile="true" />
         </div>
         <div id="sidebar-backdrop" class="fixed inset-0 z-40 hidden bg-overlay lg:hidden" aria-hidden="true"></div>
@@ -51,7 +52,7 @@
             <x-app.line-context-banner />
             {{-- <x-app.admin-area-ribbon /> --}}
             <x-app.line-context-exit-ribbon />
-            <main @class(['min-h-0 flex-1 bg-surface', $mainOverflow])>
+            <main @class(['min-h-0 min-w-0 flex-1 overflow-x-hidden bg-surface', $mainOverflow]) data-app-main>
                 {{ $slot }}
             </main>
         </div>

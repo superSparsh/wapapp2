@@ -1,16 +1,16 @@
 <x-layouts.guest title="Login - WapApp">
-    <main class="flex min-h-screen items-center justify-center p-4 sm:p-8">
-        <div class="w-full max-w-[1440px] overflow-hidden rounded-[24px] bg-elevated">
-            <div class="flex flex-col gap-4 p-4 sm:p-8 lg:flex-row lg:items-stretch">
-                <section class="flex min-h-[960px] flex-1 flex-col overflow-hidden rounded-2xl p-6 sm:p-10 lg:p-20">
+    <main class="flex min-h-dvh items-center justify-center p-3 sm:p-8">
+        <div class="w-full max-w-[1440px] overflow-hidden rounded-2xl bg-elevated sm:rounded-[24px]">
+            <div class="flex flex-col gap-4 p-3 sm:p-8 lg:flex-row lg:items-stretch">
+                <section class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl p-4 sm:min-h-[640px] sm:p-10 lg:min-h-[960px] lg:p-20">
                     <x-auth.logo />
 
-                    <header class="flex max-w-[520px] flex-col gap-4">
-                        <h1 class="text-[32px] font-bold leading-[1.2] text-text-primary">Login to Dashboard</h1>
-                        <p class="text-base font-medium leading-[1.5] text-text-primary/54 mb-8">Fill the below form to login</p>
+                    <header class="mt-4 flex max-w-[520px] flex-col gap-3 sm:mt-0 sm:gap-4">
+                        <h1 class="text-2xl font-bold leading-[1.2] text-text-primary sm:text-[32px]">Login to Dashboard</h1>
+                        <p class="mb-4 text-sm font-medium leading-[1.5] text-text-primary/54 sm:mb-8 sm:text-base">Fill the below form to login</p>
                     </header>
 
-                    <div class="flex max-w-[520px] flex-col gap-12">
+                    <div class="flex max-w-[520px] flex-col gap-8 sm:gap-12">
                         <x-ui.tab-toggle
                             :tabs="[
                                 ['label' => 'Email', 'target' => 'email-form', 'href' => route('login')],
@@ -119,9 +119,9 @@
                                         <p class="hidden text-xs font-medium text-text-muted" data-login-otp-timer></p>
                                     </div>
 
-                                    <div class="flex flex-col gap-3">
+                                    <div class="flex min-w-0 flex-col gap-3">
                                         <x-form.label for="otp-1">Enter OTP</x-form.label>
-                                        <div class="flex gap-3" data-otp-inputs data-login-otp-inputs>
+                                        <div class="grid w-full grid-cols-6 gap-1.5 sm:gap-3" data-otp-inputs data-login-otp-inputs>
                                             @for ($i = 1; $i <= 6; $i++)
                                                 <input
                                                     id="otp-{{ $i }}"
@@ -129,7 +129,7 @@
                                                     inputmode="numeric"
                                                     maxlength="1"
                                                     placeholder="-"
-                                                    class="w-full rounded-xl border border-border bg-elevated px-3.5 py-3.5 text-center text-sm font-medium leading-[1.4] text-text-muted placeholder:text-text-muted focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                                                    class="min-w-0 w-full rounded-lg border border-border bg-elevated px-1 py-3 text-center text-base font-semibold leading-[1.4] text-text-muted placeholder:text-text-muted focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 sm:rounded-xl sm:px-3.5 sm:py-3.5 sm:text-sm sm:font-medium"
                                                     data-login-otp-digit
                                                 >
                                             @endfor

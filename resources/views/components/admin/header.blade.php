@@ -2,9 +2,9 @@
   $adminUser = auth('admin')->user();
 @endphp
 
-<header class="relative flex h-[84px] shrink-0 items-center justify-between border-b border-border-sidebar bg-elevated px-4">
-  <div class="flex min-w-0 flex-1 items-center gap-4">
-    <button type="button" data-mobile-menu class="flex size-10 items-center justify-center rounded-md border border-border-sidebar text-text-dark lg:hidden" aria-label="Open menu" aria-controls="mobile-sidebar">
+<header class="relative flex h-14 shrink-0 items-center justify-between border-b border-border-sidebar bg-elevated px-3 sm:h-[84px] sm:px-4" data-app-header>
+  <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
+    <button type="button" data-mobile-menu class="flex size-10 shrink-0 items-center justify-center rounded-md border border-border-sidebar text-text-dark lg:hidden" aria-label="Open menu" aria-controls="mobile-sidebar">
       <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 7h16"/>
         <path d="M4 12h16"/>

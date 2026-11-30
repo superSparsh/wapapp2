@@ -1,7 +1,7 @@
 @if (config('legal.cookies.banner_enabled') && config('legal.public_publish'))
   <div
     id="legal-cookie-banner"
-    class="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-elevated p-4 shadow-[0_-4px_16px_rgba(0,0,0,0.08)]"
+    class="fixed inset-x-0 bottom-0 z-50 border-t border-border bg-elevated p-4 pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.08)]"
     role="dialog"
     aria-label="Cookie notice"
     hidden
