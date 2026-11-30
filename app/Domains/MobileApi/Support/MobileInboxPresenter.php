@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domains\MobileApi\Support;
 
+use App\Domains\Inbox\Services\InboxMediaService;
+use App\Domains\Inbox\Support\InboxInteractivePreview;
+use App\Domains\Inbox\Support\InboxPresenter;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\WhatsappLine;
@@ -82,7 +85,68 @@ final class MobileInboxPresenter
         $body = (string) ($message->body ?? '');
         $createdAt = $message->created_at?->toIso8601String();
         $metadata = is_array($message->metadata) ? $message->metadata : [];
-        $mediaUrl = \App\Domains\Inbox\Support\InboxPresenter::displayMediaUrl($metadata);
+        $mediaUrl = InboxPresenter::displayMediaUrl($metadata);
+        $fileName = isset($metadata['file_name']) ? (string) $metadata['file_name'] : null;
+        $fileSize = isset($metadata['file_size']) ? (int) $metadata['file_size'] : null;
+        $mime = isset($metadata['mime'])
+            ? (string) $metadata['mime']
+            : (isset($metadata['mime_type']) ? (string) $metadata['mime_type'] : null);
+
+        // Backfill older inbound media from raw webhook payload (web parity).
+        if (($mediaUrl === null || $mediaUrl === '') && is_array($metadata['raw_message'] ?? null)) {
+            $raw = $metadata['raw_message'];
+            foreach (['link', 'url', 'media_url'] as $key) {
+                if (isset($raw[$key]) && is_string($raw[$key]) && trim($raw[$key]) !== '') {
+                    $mediaUrl = trim($raw[$key]);
+                    break;
+                }
+            }
+            if ($fileName === null || $fileName === '') {
+                foreach (['fileName', 'filename', 'file_name'] as $key) {
+                    if (isset($raw[$key]) && is_string($raw[$key]) && trim($raw[$key]) !== '') {
+                        $fileName = trim($raw[$key]);
+                        break;
+                    }
+                }
+            }
+        }
+
+        $mediaUrl = self::toMobileMediaUrl($mediaUrl, $metadata);
+
+        $interactive = isset($metadata['interactive']) && is_array($metadata['interactive'])
+            ? $metadata['interactive']
+            : null;
+        $interactivePreview = InboxInteractivePreview::build(
+            $interactive,
+            $body,
+            $metadata,
+        );
+
+        $messageType = $message->message_type?->value ?? 'text';
+        // Match web inbox: flow submits still render as interactive even if stored as text.
+        if (
+            $messageType !== 'interactive'
+            && is_array($interactivePreview)
+            && (
+                ($interactivePreview['flow_reply'] ?? null) !== null
+                || ($metadata['interactive_reply_type'] ?? '') !== ''
+            )
+        ) {
+            $messageType = 'interactive';
+        }
+
+        if (
+            is_array($interactivePreview['flow_reply'] ?? null)
+            && ($interactivePreview['body'] ?? '') !== ''
+        ) {
+            $body = (string) $interactivePreview['body'];
+        }
+
+        $mediaType = $metadata['file_type']
+            ?? $mime
+            ?? (in_array($messageType, ['image', 'video', 'audio', 'document', 'sticker'], true)
+                ? $messageType
+                : null);
 
         return [
             'id' => (int) $message->id,
@@ -94,12 +158,17 @@ final class MobileInboxPresenter
             'direction' => $isInbound ? 'incoming' : 'outgoing',
             'msg_from' => $isInbound ? (string) $conversation->contact_phone : (string) ($conversation->line_phone ?? ''),
             'msg_to' => $isInbound ? (string) ($conversation->line_phone ?? '') : (string) $conversation->contact_phone,
-            'message_type' => $message->message_type?->value ?? 'text',
-            'media_url' => $mediaUrl,
-            'media_type' => $metadata['file_type'] ?? null,
+            'message_type' => $messageType,
+            'media_url' => $mediaUrl !== '' ? $mediaUrl : null,
+            'media_type' => $mediaType,
+            'file_name' => ($fileName !== null && $fileName !== '') ? $fileName : null,
+            'file_size' => $fileSize,
+            'mime' => $mime,
             'reaction_emoji' => isset($metadata['reaction_emoji']) ? (string) $metadata['reaction_emoji'] : null,
             'reacted_message_id' => isset($metadata['reacted_message_id']) ? (string) $metadata['reacted_message_id'] : null,
             'reaction_removed' => (bool) ($metadata['reaction_removed'] ?? false),
+            'interactive' => $interactive,
+            'interactive_preview' => $interactivePreview,
             'message_id' => $message->external_message_id ?: (string) $message->id,
             'status' => $message->status?->value ?? 'sent',
             'is_read' => $message->read_at !== null || ($message->status?->value === 'read'),
@@ -107,6 +176,36 @@ final class MobileInboxPresenter
             'created_at' => $createdAt,
             'updated_at' => $message->updated_at?->toIso8601String(),
         ];
+    }
+
+    /**
+     * Prefer JWT mobile media stream for tenant disk paths (web /inbox/media needs cookies).
+     *
+     * @param  array<string, mixed>  $metadata
+     */
+    private static function toMobileMediaUrl(?string $displayUrl, array $metadata): ?string
+    {
+        $mediaService = app(InboxMediaService::class);
+        $path = trim(str_replace('\\', '/', (string) ($metadata['media_path'] ?? '')), '/');
+
+        if ($path !== '' && $mediaService->isInboxMediaPath($path)) {
+            return url('/api/v1/mobile/inbox/media/'.$path);
+        }
+
+        $raw = trim((string) $displayUrl);
+        if ($raw === '') {
+            return null;
+        }
+
+        if (preg_match('#/inbox/media/(.+)$#', $raw, $matches) === 1) {
+            return url('/api/v1/mobile/inbox/media/'.ltrim($matches[1], '/'));
+        }
+
+        if ($mediaService->isInboxMediaPath(ltrim($raw, '/'))) {
+            return url('/api/v1/mobile/inbox/media/'.ltrim($raw, '/'));
+        }
+
+        return $raw;
     }
 
     /**

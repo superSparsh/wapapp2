@@ -9,6 +9,7 @@ use App\Domains\Inbox\Services\InboxAssignmentService;
 use App\Domains\Inbox\Services\InboxContactService;
 use App\Domains\Inbox\Services\InboxConversationService;
 use App\Domains\Inbox\Services\InboxExportService;
+use App\Domains\Inbox\Services\InboxMediaService;
 use App\Domains\Inbox\Services\InboxMessageService;
 use App\Domains\Inbox\Services\InboxOutboundService;
 use App\Domains\Inbox\Services\InboxQueryService;
@@ -49,7 +50,17 @@ class MobileInboxController extends Controller
         private readonly InboxExportService $exportService,
         private readonly TemplateRegistryService $templates,
         private readonly MessagingWindowService $windowService,
+        private readonly InboxMediaService $mediaService,
     ) {}
+
+    /**
+     * GET /mobile/inbox/media/{path}
+     * JWT-auth media stream (web /inbox/media requires session cookies).
+     */
+    public function showMedia(string $path): StreamedResponse
+    {
+        return $this->mediaService->stream($path);
+    }
 
     public function getAssignedNumbers(): JsonResponse
     {
