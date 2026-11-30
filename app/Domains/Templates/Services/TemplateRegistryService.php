@@ -88,6 +88,8 @@ class TemplateRegistryService
                 $sendCode = $providerCode ?? (string) $template->code;
 
                 return [
+                    'id' => $template->id,
+                    'uid' => $template->uuid,
                     'code' => $sendCode,
                     'name' => $template->name,
                     'language' => $template->language,

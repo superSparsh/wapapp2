@@ -14,10 +14,11 @@ use App\Domains\Inbox\Services\InboxOutboundService;
 use App\Domains\Inbox\Services\InboxQueryService;
 use App\Domains\Inbox\Services\InboxResponseTypeService;
 use App\Domains\Inbox\Services\InboxService;
+use App\Domains\Inbox\Services\MessagingWindowService;
 use App\Domains\MobileApi\Services\MobileLineResolver;
 use App\Domains\MobileApi\Support\MobileInboxPresenter;
-use App\Domains\Templates\Enums\TemplateStatus;
 use App\Domains\Templates\Services\TemplateRegistryService;
+use App\Support\PhoneNormalizer;
 use App\Enums\ConversationResponseType;
 use App\Enums\MessageStatus;
 use App\Http\Controllers\Controller;
@@ -47,6 +48,7 @@ class MobileInboxController extends Controller
         private readonly InboxResponseTypeService $responseTypeService,
         private readonly InboxExportService $exportService,
         private readonly TemplateRegistryService $templates,
+        private readonly MessagingWindowService $windowService,
     ) {}
 
     public function getAssignedNumbers(): JsonResponse
@@ -636,29 +638,101 @@ class MobileInboxController extends Controller
     public function getTemplates(Request $request): JsonResponse
     {
         $line = $this->lines->resolve($request->input('whatsapp_number'));
-        $items = Template::query()
-            ->where('status', TemplateStatus::Approved)
-            ->when(
-                $line->id,
-                fn ($q) => $q->where(function ($inner) use ($line): void {
-                    $inner->where('whatsapp_line_id', $line->id)->orWhereNull('whatsapp_line_id');
-                }),
-            )
-            ->orderBy('name')
-            ->limit(200)
-            ->get(['id', 'uuid', 'name', 'code', 'language', 'category', 'status']);
+        // Same payload shape as web inbox (body / variables / buttons / media preview).
+        $items = $this->templates->options($line, sendableOnly: true);
 
         return response()->json([
             'success' => true,
-            'data' => $items->map(fn (Template $t): array => [
-                'id' => $t->id,
-                'uid' => $t->uuid,
-                'name' => $t->name,
-                'template_code' => $t->code,
-                'language' => $t->language,
-                'category' => $t->category,
-                'status' => $t->status?->value ?? $t->status,
-            ])->values()->all(),
+            'data' => collect($items)->map(function (array $row): array {
+                $preview = is_array($row['preview'] ?? null) ? $row['preview'] : [];
+                $buttons = [];
+                foreach (($preview['buttons'] ?? []) as $button) {
+                    if (is_string($button) && $button !== '') {
+                        $buttons[] = $button;
+                    } elseif (is_array($button)) {
+                        $label = (string) ($button['text'] ?? $button['title'] ?? $button['label'] ?? '');
+                        if ($label !== '') {
+                            $buttons[] = $label;
+                        }
+                    }
+                }
+
+                $variables = [];
+                foreach (($row['variables'] ?? []) as $variable) {
+                    if (is_string($variable) && $variable !== '') {
+                        $variables[] = $variable;
+                    } elseif (is_array($variable)) {
+                        $name = (string) ($variable['name'] ?? $variable['key'] ?? '');
+                        if ($name !== '') {
+                            $variables[] = ['name' => $name];
+                        }
+                    }
+                }
+
+                return [
+                    'id' => $row['id'] ?? null,
+                    'uid' => $row['uid'] ?? null,
+                    'name' => $row['name'] ?? '',
+                    'template_code' => $row['code'] ?? '',
+                    'code' => $row['code'] ?? '',
+                    'language' => $row['language'] ?? null,
+                    'category' => $row['category'] ?? null,
+                    'status' => 'APPROVED',
+                    'body' => (string) ($preview['body'] ?? ''),
+                    'footer' => (string) ($preview['footer'] ?? ''),
+                    'variables' => $variables,
+                    'buttons' => $buttons,
+                    'header_type' => $preview['header_type'] ?? 'none',
+                    'header_text' => $preview['header_text'] ?? '',
+                    'header_image' => $preview['header_image'] ?? null,
+                    'header_video' => $preview['header_video'] ?? null,
+                    'preview' => $preview,
+                ];
+            })->values()->all(),
+        ]);
+    }
+
+    /**
+     * GET /mobile/inbox/window-status?whatsapp_number=&conversation_id=|&to_number=
+     */
+    public function windowStatus(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'whatsapp_number' => ['required', 'string', 'max:32'],
+            'conversation_id' => ['nullable'],
+            'to_number' => ['nullable', 'string', 'max:32'],
+        ]);
+
+        $line = $this->lines->resolve($validated['whatsapp_number']);
+        $conversation = null;
+
+        if (filled($validated['conversation_id'] ?? null)) {
+            $conversationId = $validated['conversation_id'];
+            $conversation = Conversation::query()
+                ->where('whatsapp_line_id', $line->id)
+                ->where(function ($query) use ($conversationId): void {
+                    $query->where('id', $conversationId)
+                        ->orWhere('uuid', (string) $conversationId);
+                })
+                ->first();
+        }
+
+        if ($conversation === null && filled($validated['to_number'] ?? null)) {
+            $normalized = PhoneNormalizer::normalize((string) $validated['to_number'])
+                ?? preg_replace('/\D+/', '', (string) $validated['to_number']);
+            if (is_string($normalized) && $normalized !== '') {
+                $conversation = Conversation::query()
+                    ->where('whatsapp_line_id', $line->id)
+                    ->where('contact_phone', $normalized)
+                    ->first();
+            }
+        }
+
+        abort_if($conversation === null, 404, 'Conversation not found.');
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->windowService->status($conversation),
         ]);
     }
 
