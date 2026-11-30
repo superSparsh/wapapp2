@@ -18,8 +18,8 @@
     data-lookback-days="{{ (int) ($filters['lookback_days'] ?? config('inbox.default_lookback_days', 7)) }}"
     data-templates-url="{{ route('inbox.api.templates', array_filter(['line' => $activeLine?->uuid])) }}"
   >
-    <div class="relative z-40 flex shrink-0 flex-col gap-2 px-3 pb-1.5 pt-3 sm:px-4" data-inbox-header>
-      <h1 class="fd-page-title text-xl">Inbox</h1>
+    <div class="relative z-40 flex shrink-0 flex-col gap-1.5 px-3 pb-1 pt-2.5 sm:gap-2 sm:px-4 sm:pb-1.5 sm:pt-3" data-inbox-header>
+      <h1 class="fd-page-title text-lg sm:text-xl">Inbox</h1>
       @include('inbox.partials.toolbar', [
         'filters' => $filters ?? [],
         'filterOptions' => $filterOptions ?? [],
@@ -32,7 +32,7 @@
       ])
     </div>
 
-    <div class="relative min-h-0 flex-1">
+    <div class="relative min-h-0 flex-1 overflow-hidden">
       <div
         class="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-hidden bg-surface px-3 pb-3 lg:flex-row xl:gap-4 xl:px-4 xl:pb-4"
         data-inbox-workspace

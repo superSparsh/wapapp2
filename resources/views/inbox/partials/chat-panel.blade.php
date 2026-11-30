@@ -53,7 +53,7 @@
   >
 
   <div
-    class="relative flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 rounded-t-xl bg-green-500 p-2 lg:rounded-t-xl xl:gap-x-2"
+    class="relative flex shrink-0 flex-nowrap items-center gap-x-1.5 gap-y-2 overflow-x-auto rounded-t-xl bg-green-500 p-2 lg:flex-wrap lg:overflow-visible lg:rounded-t-xl xl:gap-x-2"
     data-inbox-chat-header
   >
     <a
@@ -108,7 +108,7 @@
       <a
         href="{{ route('inbox.api.export', [$conversation, 'content' => 'both']) }}"
         data-inbox-export-chat
-        class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-white/10 px-2 py-1.5 text-xs font-medium text-white transition hover:bg-white/20 xl:px-3 xl:py-2"
+        class="hidden shrink-0 items-center gap-1.5 rounded-lg bg-white/10 px-2 py-1.5 text-xs font-medium text-white transition hover:bg-white/20 sm:inline-flex xl:px-3 xl:py-2"
         title="Export chat + flow form responses"
       >
         <x-icons.nav-icon name="document-text" class="size-3.5" />
@@ -126,7 +126,7 @@
       </button>
     @endif
     @if ($conversation && $assignableAgents->isNotEmpty())
-      <label class="min-w-0 shrink-0">
+      <label class="hidden min-w-0 shrink-0 sm:block">
         <span class="sr-only">Assign agent</span>
         {{-- Native select: themed custom dropdowns clip inside the chat header. --}}
         <select
@@ -418,7 +418,10 @@
     @endforeach
   </div>
 
-  <div class="relative z-20 flex shrink-0 flex-col gap-3 p-3 sm:gap-4 sm:p-4">
+  <div
+    class="relative z-20 flex shrink-0 flex-col gap-2.5 p-3 sm:gap-4 sm:p-4"
+    data-inbox-composer-bar
+  >
     <div
       data-inbox-window-banner
       class="hidden rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"
@@ -434,13 +437,13 @@ Sending a template alone does not start that window - the customer still needs t
     </div>
 
     <form data-inbox-send-form data-inbox-composer data-no-loader class="relative">
-      <div class="flex items-center gap-3.5 rounded-lg bg-elevated p-3.5">
+      <div class="flex items-center gap-3 rounded-lg bg-elevated p-3 sm:gap-3.5 sm:p-3.5">
         <div class="relative z-50 shrink-0" data-inbox-menu-anchor>
           <button
             type="button"
             data-inbox-menu-toggle
             data-inbox-session-action
-            class="flex size-5 cursor-pointer items-center justify-center"
+            class="flex size-8 cursor-pointer items-center justify-center sm:size-5"
             aria-expanded="{{ $menuOpen ? 'true' : 'false' }}"
             aria-controls="inbox-message-menu"
           >
@@ -453,23 +456,23 @@ Sending a template alone does not start that window - the customer still needs t
           data-inbox-message-input
           data-inbox-session-action
           placeholder="Type a message"
-          class="fd-input min-w-0 flex-1 bg-transparent text-xs placeholder:text-text-body focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+          class="fd-input min-w-0 flex-1 bg-transparent text-sm placeholder:text-text-body focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:text-xs"
           autocomplete="off"
           required
         >
-        <button type="submit" class="shrink-0 text-xs font-semibold text-green-600 disabled:cursor-not-allowed disabled:opacity-50" data-inbox-send-button data-inbox-session-action>Send</button>
+        <button type="submit" class="shrink-0 text-sm font-semibold text-green-600 disabled:cursor-not-allowed disabled:opacity-50 sm:text-xs" data-inbox-send-button data-inbox-session-action>Send</button>
       </div>
     </form>
 
-    <div class="flex flex-wrap gap-2.5" data-inbox-expired-actions>
-      <x-ui.link-button variant="chat-action" size="sm" class="min-w-0 flex-1 justify-center rounded py-3 text-xs" data-open-modal="send-templates">
+    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-2.5" data-inbox-expired-actions>
+      <x-ui.link-button variant="chat-action" size="sm" class="min-w-0 w-full justify-center rounded py-2.5 text-xs sm:w-auto sm:flex-1 sm:py-3" data-open-modal="send-templates">
         <x-icons.nav-icon name="device-message" class="size-5" />
         Send Template Message
       </x-ui.link-button>
       <button
         type="button"
         data-inbox-resend-opt-in
-        class="fd-btn inline-flex min-w-0 flex-1 items-center justify-center gap-2.5 rounded border border-green-500 bg-green-100 px-3 py-3 text-xs font-semibold text-primary-2 transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        class="fd-btn inline-flex min-w-0 w-full items-center justify-center gap-2.5 rounded border border-green-500 bg-green-100 px-3 py-2.5 text-xs font-semibold text-primary-2 transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:flex-1 sm:py-3"
       >
         <x-icons.nav-icon name="device-message" class="size-5" />
         Resend opt-in
@@ -477,7 +480,7 @@ Sending a template alone does not start that window - the customer still needs t
       <button
         type="button"
         data-open-modal="request-payment"
-        class="fd-btn inline-flex min-w-0 flex-1 items-center justify-center gap-2.5 rounded border border-green-500 bg-green-100 px-3 py-3 text-xs font-semibold text-primary-2 transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        class="fd-btn inline-flex min-w-0 w-full items-center justify-center gap-2.5 rounded border border-green-500 bg-green-100 px-3 py-2.5 text-xs font-semibold text-primary-2 transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:flex-1 sm:py-3"
       >
         <x-icons.nav-icon name="wallet" class="size-5" />
         Send Payment Link

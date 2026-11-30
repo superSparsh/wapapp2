@@ -51,8 +51,8 @@
     >
   </form>
 
-  <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-elevated shadow-[0px_4px_6px_rgba(0,0,0,0.04)]">
-    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-inbox-thread-list>
+  <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-elevated shadow-[0px_4px_6px_rgba(0,0,0,0.04)]" data-inbox-thread-card>
+    <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y" data-inbox-thread-list>
       @forelse ($threads as $thread)
         <a
           href="{{ route('inbox.show', ['conversation' => $thread['uuid']] + $query) }}"

@@ -141,10 +141,15 @@ function positionMenu(menu, trigger) {
     const rect = trigger.getBoundingClientRect();
     const viewportPadding = 8;
     const preferredHeight = 300;
-    const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
-    const spaceAbove = rect.top - viewportPadding;
+    const viewport = window.visualViewport;
+    const viewportHeight = viewport?.height ?? window.innerHeight;
+    const viewportWidth = viewport?.width ?? window.innerWidth;
+    const viewportOffsetTop = viewport?.offsetTop ?? 0;
+    const viewportOffsetLeft = viewport?.offsetLeft ?? 0;
+    const spaceBelow = viewportOffsetTop + viewportHeight - rect.bottom - viewportPadding;
+    const spaceAbove = rect.top - viewportOffsetTop - viewportPadding;
     const openUp = spaceBelow < 180 && spaceAbove > spaceBelow;
-    const menuHeight = Math.max(180, Math.min(preferredHeight, openUp ? spaceAbove - 4 : spaceBelow - 4));
+    const menuHeight = Math.max(160, Math.min(preferredHeight, openUp ? spaceAbove - 4 : spaceBelow - 4));
 
     // Portal to body so overflow:hidden ancestors cannot clip/block the menu.
     if (menu.parentElement !== document.body) {
@@ -157,17 +162,17 @@ function positionMenu(menu, trigger) {
     menu.style.maxHeight = `${menuHeight}px`;
 
     if (openUp) {
-        menu.style.top = `${Math.max(viewportPadding, rect.top - menuHeight - 4)}px`;
+        menu.style.top = `${Math.max(viewportOffsetTop + viewportPadding, rect.top - menuHeight - 4)}px`;
     } else {
         menu.style.top = `${rect.bottom + 4}px`;
     }
 
     let left = rect.left;
     const menuWidth = Math.max(rect.width, 180);
-    if (left + menuWidth > window.innerWidth - viewportPadding) {
-        left = window.innerWidth - menuWidth - viewportPadding;
+    if (left + menuWidth > viewportOffsetLeft + viewportWidth - viewportPadding) {
+        left = viewportOffsetLeft + viewportWidth - menuWidth - viewportPadding;
     }
-    menu.style.left = `${Math.max(viewportPadding, left)}px`;
+    menu.style.left = `${Math.max(viewportOffsetLeft + viewportPadding, left)}px`;
 }
 
 function syncMenuState(select, menu) {
@@ -253,6 +258,11 @@ function scrollSelectedIntoList(menu) {
     }
 }
 
+function isCoarsePointerDevice() {
+    return window.matchMedia('(hover: none), (pointer: coarse)').matches
+        || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+}
+
 function toggleMenu(wrap, trigger, menu, select, label) {
     if (select.disabled) {
         return;
@@ -264,7 +274,8 @@ function toggleMenu(wrap, trigger, menu, select, label) {
     }
 
     closeOpenSelect();
-    ignoreScrollUntil = Date.now() + 400;
+    // Mobile keyboards / focus scrolling fire resize+scroll; keep the menu open through that.
+    ignoreScrollUntil = Date.now() + (isCoarsePointerDevice() ? 1200 : 500);
     rebuildMenuOptions(select, wrap, trigger, menu, label);
     wrap.classList.add('fd-select-open');
     trigger.setAttribute('aria-expanded', 'true');
@@ -272,17 +283,22 @@ function toggleMenu(wrap, trigger, menu, select, label) {
     menu.classList.add('fd-select__menu--open');
     menu.style.display = 'flex';
     positionMenu(menu, trigger);
-    openSelect = { wrap, trigger, menu };
+    openSelect = { wrap, trigger, menu, openedAt: Date.now() };
 
     const search = menu.querySelector('[data-themed-select-search]');
     if (search instanceof HTMLInputElement) {
-        // Defer focus so layout is settled and we do not scroll the page.
-        requestAnimationFrame(() => {
-            if (openSelect?.menu === menu) {
-                search.focus({ preventScroll: true });
-                scrollSelectedIntoList(menu);
-            }
-        });
+        // Autofocusing search on touch devices opens the keyboard, which resizes the
+        // viewport and was immediately closing the menu. Let the user tap search instead.
+        if (!isCoarsePointerDevice()) {
+            requestAnimationFrame(() => {
+                if (openSelect?.menu === menu) {
+                    search.focus({ preventScroll: true });
+                    scrollSelectedIntoList(menu);
+                }
+            });
+        } else {
+            scrollSelectedIntoList(menu);
+        }
     } else {
         scrollSelectedIntoList(menu);
     }
@@ -589,12 +605,43 @@ export function initThemedSelectObserver() {
             return;
         }
 
+        // Typing in the portaled search box can scroll ancestors on mobile — keep open.
+        const search = openSelect.menu.querySelector('[data-themed-select-search]');
+        if (search instanceof HTMLElement && document.activeElement === search) {
+            ignoreScrollUntil = Date.now() + 800;
+            positionMenu(openSelect.menu, openSelect.trigger);
+            return;
+        }
+
         closeOpenSelect();
     }, true);
 
     window.addEventListener('resize', () => {
+        if (!openSelect) {
+            return;
+        }
+
+        // Keyboard open/close on mobile changes height only — reposition, do not close.
+        const openedRecently = Date.now() - (openSelect.openedAt || 0) < 1500;
+        if (openedRecently || isCoarsePointerDevice()) {
+            ignoreScrollUntil = Date.now() + 800;
+            positionMenu(openSelect.menu, openSelect.trigger);
+            return;
+        }
+
         closeOpenSelect();
     });
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => {
+            if (!openSelect) {
+                return;
+            }
+
+            ignoreScrollUntil = Date.now() + 800;
+            positionMenu(openSelect.menu, openSelect.trigger);
+        });
+    }
 
     const observer = new MutationObserver((mutations) => {
         mutations.forEach((mutation) => {

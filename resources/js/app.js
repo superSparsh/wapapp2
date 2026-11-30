@@ -5385,13 +5385,13 @@ function initInboxFilters() {
         }
     };
 
-    toggle.addEventListener('click', (event) => {
+    toggle.addEventListener('pointerdown', (event) => {
         event.preventDefault();
         event.stopPropagation();
         setOpen(menu.classList.contains('hidden'));
     });
 
-    document.addEventListener('click', (event) => {
+    document.addEventListener('pointerdown', (event) => {
         const target = event.target;
         if (!(target instanceof Element)) {
             return;
@@ -5400,9 +5400,11 @@ function initInboxFilters() {
         // Themed select menus portal to document.body — keep Filters open while using them.
         if (
             dropdown.contains(target)
+            || menu.contains(target)
             || target.closest('.fd-select__menu')
             || target.closest('.fd-select')
             || target.closest('[data-themed-select-menu]')
+            || target.closest('[data-themed-select-search]')
         ) {
             return;
         }
@@ -5416,11 +5418,14 @@ function initInboxFilters() {
         }
     });
 
-    window.addEventListener('resize', () => {
+    const keepFilterMenuPositioned = () => {
         if (!menu.classList.contains('hidden')) {
             positionFilterMenu();
         }
-    });
+    };
+
+    window.addEventListener('resize', keepFilterMenuPositioned);
+    window.visualViewport?.addEventListener('resize', keepFilterMenuPositioned);
 }
 
 function initTeamPage() {
