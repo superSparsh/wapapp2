@@ -19,10 +19,10 @@
   $walletLow = (float) $walletBalance < $walletLowThreshold;
 @endphp
 
-<section class="grid gap-4 p-4 pt-0 lg:grid-cols-[1fr_400px]">
-  <div class="flex flex-col gap-4 rounded-lg border border-[0.5px] border-border-light bg-elevated p-4">
-    <div class="flex flex-wrap items-center gap-4">
-      <p class="text-base font-bold leading-[1.5] {{ $validityUrgent ? 'text-danger-red' : 'text-text-primary' }}" style="font-family: var(--font-display)">Account Validity</p>
+<section class="grid gap-3 px-3 pb-3 pt-0 sm:gap-4 sm:p-4 sm:pt-0 lg:grid-cols-[minmax(0,1fr)_minmax(280px,400px)]">
+  <div class="flex min-w-0 flex-col gap-3 rounded-lg border border-[0.5px] border-border-light bg-elevated p-3 sm:gap-4 sm:p-4">
+    <div class="flex flex-wrap items-center gap-2 sm:gap-4">
+      <p class="text-sm font-bold leading-[1.5] sm:text-base {{ $validityUrgent ? 'text-danger-red' : 'text-text-primary' }}" style="font-family: var(--font-display)">Account Validity</p>
       @if ($daysRemaining !== null)
         <span class="rounded px-2 py-1.5 text-xs font-semibold {{ $validityUrgent ? 'bg-red-50 text-danger-red' : 'bg-green-50 text-green-500' }}" style="font-family: var(--font-display)">{{ $daysRemaining }} days remaining</span>
       @elseif ($hasPlan || $hasSubscription)
@@ -70,32 +70,32 @@
     </a>
   </div>
 
-  <div class="flex flex-col gap-4 rounded-lg border border-[0.5px] border-border-light bg-elevated p-4">
+  <div class="flex min-w-0 flex-col gap-3 rounded-lg border border-[0.5px] border-border-light bg-elevated p-3 sm:gap-4 sm:p-4">
     <div class="flex items-start gap-3">
       <div class="min-w-0 flex-1">
-        <p class="text-2xl font-bold leading-[1.4] {{ $walletLow ? 'text-danger-red' : 'text-text-primary' }}" style="font-family: var(--font-display)">₹ {{ number_format($walletBalance, 2) }}</p>
-        <p class="mt-2 text-sm leading-[1.4] {{ $walletLow ? 'text-danger-red' : 'text-text-primary opacity-70' }}" style="font-family: var(--font-display)">
+        <p class="text-xl font-bold leading-[1.4] sm:text-2xl {{ $walletLow ? 'text-danger-red' : 'text-text-primary' }}" style="font-family: var(--font-display)">₹ {{ number_format($walletBalance, 2) }}</p>
+        <p class="mt-1.5 text-sm leading-[1.4] sm:mt-2 {{ $walletLow ? 'text-danger-red' : 'text-text-primary opacity-70' }}" style="font-family: var(--font-display)">
           Wallet Balance
           @if ($walletLow)
             <span class="opacity-80"> · Low</span>
           @endif
         </p>
       </div>
-      <img src="{{ asset('images/icons/wallet.svg') }}" alt="" class="size-[62px] shrink-0 rounded-full {{ $walletLow ? 'bg-red-50' : 'bg-green-50' }} p-3" width="62" height="62">
+      <img src="{{ asset('images/icons/wallet.svg') }}" alt="" class="size-12 shrink-0 rounded-full p-2.5 sm:size-[62px] sm:p-3 {{ $walletLow ? 'bg-red-50' : 'bg-green-50' }}" width="62" height="62">
     </div>
-    <div class="grid gap-4 sm:grid-cols-2">
-      <x-ui.link-button href="{{ route('dashboard.wallet') }}" variant="outline" size="toolbar" class="w-full justify-center gap-3 px-4 py-3">
-        <x-icons.nav-icon name="refresh-2" class="size-4" />
-        Wallet History
+    <div class="grid grid-cols-2 gap-2 sm:gap-4">
+      <x-ui.link-button href="{{ route('dashboard.wallet') }}" variant="outline" size="toolbar" class="w-full justify-center gap-1.5 px-2 py-2.5 text-xs sm:gap-3 sm:px-4 sm:py-3 sm:text-sm">
+        <x-icons.nav-icon name="refresh-2" class="size-4 shrink-0" />
+        <span class="truncate">Wallet History</span>
       </x-ui.link-button>
       <x-ui.link-button
         href="{{ $addCreditsHref }}"
         variant="primary"
         size="toolbar"
-        class="w-full justify-center gap-3 px-4 py-3"
+        class="w-full justify-center gap-1.5 px-2 py-2.5 text-xs sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
       >
-        <x-icons.nav-icon name="refresh-2" class="size-4 brightness-0 invert" />
-        Add Credits
+        <x-icons.nav-icon name="refresh-2" class="size-4 shrink-0 brightness-0 invert" />
+        <span class="truncate">Add Credits</span>
       </x-ui.link-button>
     </div>
   </div>

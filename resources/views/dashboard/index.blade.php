@@ -3,9 +3,9 @@
 @endphp
 
 <x-layouts.app title="Dashboard - WapApp" active="dashboard">
-  <div class="flex flex-col">
+  <div class="flex min-w-0 flex-col overflow-x-hidden">
     @if (session('status') || request('status') === 'wallet-recharged')
-      <div class="mx-4 mt-4 rounded-lg bg-green-50 p-3 text-sm text-primary-2">
+      <div class="mx-3 mt-3 rounded-lg bg-green-50 p-3 text-sm text-primary-2 sm:mx-4 sm:mt-4">
         {{ session('status', 'Wallet recharged successfully.') }}
       </div>
     @endif

@@ -16,10 +16,10 @@
   $hasInfo = isset($info) && ! $info->isEmpty();
 @endphp
 
-<div {{ $attributes->class(['relative flex items-center gap-3 overflow-visible rounded-lg border border-[0.5px] border-border-light bg-elevated p-4']) }}>
+<div {{ $attributes->class(['relative flex items-center gap-2.5 overflow-visible rounded-lg border border-[0.5px] border-border-light bg-elevated p-3 sm:gap-3 sm:p-4']) }}>
   <div class="min-w-0 flex-1 overflow-visible">
     <div class="flex min-w-0 items-center gap-1.5">
-      <p class="whitespace-nowrap text-sm leading-[1.4] text-text-primary opacity-70" style="font-family: var(--font-display)">{{ $label }}</p>
+      <p class="truncate text-xs leading-[1.4] text-text-primary opacity-70 sm:text-sm" style="font-family: var(--font-display)" title="{{ $label }}">{{ $label }}</p>
       @if ($hasInfo)
         <div
           data-credit-info-trigger
@@ -43,9 +43,9 @@
         </div>
       @endif
     </div>
-    <p data-credit-value class="mt-2 text-2xl font-bold leading-[1.4] text-text-primary" style="font-family: var(--font-display)">{{ $value }}</p>
+    <p data-credit-value class="mt-1.5 text-xl font-bold leading-[1.4] text-text-primary sm:mt-2 sm:text-2xl" style="font-family: var(--font-display)">{{ $value }}</p>
   </div>
-  <div class="flex size-[62px] shrink-0 items-center justify-center rounded-full bg-green-50">
-    <img src="{{ $iconSrc }}" alt="" class="size-7 opacity-80" width="28" height="28">
+  <div class="flex size-12 shrink-0 items-center justify-center rounded-full bg-green-50 sm:size-[62px]">
+    <img src="{{ $iconSrc }}" alt="" class="size-5 opacity-80 sm:size-7" width="28" height="28">
   </div>
 </div>

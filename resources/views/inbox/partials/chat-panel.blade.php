@@ -464,26 +464,33 @@ Sending a template alone does not start that window - the customer still needs t
       </div>
     </form>
 
-    <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-2.5" data-inbox-expired-actions>
-      <x-ui.link-button variant="chat-action" size="sm" class="min-w-0 w-full justify-center rounded py-2.5 text-xs sm:w-auto sm:flex-1 sm:py-3" data-open-modal="send-templates">
-        <x-icons.nav-icon name="device-message" class="size-5" />
-        Send Template Message
-      </x-ui.link-button>
+    <div class="flex flex-nowrap items-stretch gap-1.5 sm:gap-2" data-inbox-expired-actions>
+      <button
+        type="button"
+        data-open-modal="send-templates"
+        class="fd-btn inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded border border-green-500 bg-green-100 px-1.5 py-2 text-[10px] font-semibold leading-tight text-primary-2 transition-colors hover:opacity-90 sm:gap-1.5 sm:px-2.5 sm:py-2.5 sm:text-xs"
+        title="Send Template Message"
+      >
+        <x-icons.nav-icon name="device-message" class="size-3.5 shrink-0 sm:size-4" />
+        <span class="truncate">Send Template</span>
+      </button>
       <button
         type="button"
         data-inbox-resend-opt-in
-        class="fd-btn inline-flex min-w-0 w-full items-center justify-center gap-2.5 rounded border border-green-500 bg-green-100 px-3 py-2.5 text-xs font-semibold text-primary-2 transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:flex-1 sm:py-3"
+        class="fd-btn inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded border border-green-500 bg-green-100 px-1.5 py-2 text-[10px] font-semibold leading-tight text-primary-2 transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:gap-1.5 sm:px-2.5 sm:py-2.5 sm:text-xs"
+        title="Resend opt-in"
       >
-        <x-icons.nav-icon name="device-message" class="size-5" />
-        Resend opt-in
+        <x-icons.nav-icon name="device-message" class="size-3.5 shrink-0 sm:size-4" />
+        <span class="truncate">Resend opt-in</span>
       </button>
       <button
         type="button"
         data-open-modal="request-payment"
-        class="fd-btn inline-flex min-w-0 w-full items-center justify-center gap-2.5 rounded border border-green-500 bg-green-100 px-3 py-2.5 text-xs font-semibold text-primary-2 transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:flex-1 sm:py-3"
+        class="fd-btn inline-flex min-w-0 flex-1 items-center justify-center gap-1 rounded border border-green-500 bg-green-100 px-1.5 py-2 text-[10px] font-semibold leading-tight text-primary-2 transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:gap-1.5 sm:px-2.5 sm:py-2.5 sm:text-xs"
+        title="Send Payment Link"
       >
-        <x-icons.nav-icon name="wallet" class="size-5" />
-        Send Payment Link
+        <x-icons.nav-icon name="wallet" class="size-3.5 shrink-0 sm:size-4" />
+        <span class="truncate">Payment Link</span>
       </button>
     </div>
   </div>

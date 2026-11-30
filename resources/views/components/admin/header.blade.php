@@ -4,8 +4,12 @@
 
 <header class="relative flex h-[84px] shrink-0 items-center justify-between border-b border-border-sidebar bg-elevated px-4">
   <div class="flex min-w-0 flex-1 items-center gap-4">
-    <button type="button" data-mobile-menu class="flex size-10 items-center justify-center rounded-md border border-border-sidebar lg:hidden" aria-label="Open menu">
-      <img src="{{ asset('images/icons/chevron-right-fd.svg') }}" alt="" class="size-3.5 rotate-180" width="14" height="14">
+    <button type="button" data-mobile-menu class="flex size-10 items-center justify-center rounded-md border border-border-sidebar text-text-dark lg:hidden" aria-label="Open menu" aria-controls="mobile-sidebar">
+      <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 7h16"/>
+        <path d="M4 12h16"/>
+        <path d="M4 17h16"/>
+      </svg>
     </button>
     <div>
       <p class="text-xs font-medium uppercase tracking-wide text-text-subtle">Platform admin</p>

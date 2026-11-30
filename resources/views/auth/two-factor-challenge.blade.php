@@ -1,14 +1,14 @@
 <x-layouts.guest title="Two-Factor Authentication - WapApp">
     <main class="flex min-h-screen items-center justify-center p-4 sm:p-8">
-        <div class="w-full max-w-[520px] rounded-[24px] bg-elevated p-8 sm:p-12">
+        <div class="w-full max-w-[520px] rounded-2xl bg-elevated p-5 sm:rounded-[24px] sm:p-8 md:p-12">
             <x-auth.two-factor-logo />
 
-            <header class="mt-12 flex flex-col gap-4">
-                <h1 class="text-[32px] font-bold leading-[1.2] text-text-primary">Two-factor challenge</h1>
-                <p class="text-base font-medium leading-[1.5] text-text-primary/54">Enter the 6-digit code from your authenticator app, or use a recovery code.</p>
+            <header class="mt-8 flex flex-col gap-3 sm:mt-12 sm:gap-4">
+                <h1 class="text-2xl font-bold leading-[1.2] text-text-primary sm:text-[32px]">Two-factor challenge</h1>
+                <p class="text-sm font-medium leading-[1.5] text-text-primary/54 sm:text-base">Enter the 6-digit code from your authenticator app, or use a recovery code.</p>
             </header>
 
-            <form action="{{ route('two-factor.verify') }}" method="POST" class="mt-12 flex flex-col gap-8" data-2fa-form>
+            <form action="{{ route('two-factor.verify') }}" method="POST" class="mt-8 flex flex-col gap-6 sm:mt-12 sm:gap-8" data-2fa-form>
                 @csrf
 
                 <div data-2fa-totp>
@@ -39,7 +39,7 @@
                     data-2fa-toggle
                 >Use a recovery code instead</button>
 
-                <x-ui.button type="submit" class="rounded-xl p-3.5" data-2fa-submit>Verify</x-ui.button>
+                <x-ui.button type="submit" class="w-full rounded-xl p-3.5" data-2fa-submit>Verify</x-ui.button>
             </form>
         </div>
     </main>

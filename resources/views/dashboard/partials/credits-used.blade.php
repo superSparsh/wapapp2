@@ -28,13 +28,13 @@
 @endphp
 
 <section
-  class="relative z-10 flex min-h-[182px] flex-col justify-center gap-4 overflow-visible p-4 pt-0"
+  class="relative z-10 flex min-h-0 flex-col justify-center gap-3 overflow-visible px-3 pb-3 pt-0 sm:min-h-[182px] sm:gap-4 sm:p-4 sm:pt-0"
   data-dashboard-credits
   data-credits-url="{{ route('dashboard.credits') }}"
 >
-  <div class="flex flex-wrap items-center gap-4">
-    <h2 class="fd-section-title min-w-0 flex-1">Credits Used</h2>
-    <button type="button" data-credits-refresh class="fd-btn inline-flex items-center gap-2.5 rounded-lg border border-border bg-elevated px-3 py-2 text-sm font-medium text-text-primary transition-colors">
+  <div class="flex flex-wrap items-center gap-2 sm:gap-4">
+    <h2 class="fd-section-title min-w-0 flex-1 basis-full sm:basis-auto">Credits Used</h2>
+    <button type="button" data-credits-refresh class="fd-btn inline-flex items-center gap-2 rounded-lg border border-border bg-elevated px-2.5 py-2 text-xs font-medium text-text-primary transition-colors sm:gap-2.5 sm:px-3 sm:text-sm">
       <span data-refresh-text>Refresh</span>
       <x-icons.nav-icon name="refresh-2" class="size-4" data-refresh-icon />
     </button>
@@ -44,7 +44,7 @@
       name="credits_period"
       data-credits-period
       data-native-select="true"
-      class="min-w-[10.5rem] rounded-lg border border-border bg-elevated py-2 pl-3 pr-8 text-sm font-medium text-text-primary outline-none focus:border-green-500"
+      class="min-w-0 flex-1 rounded-lg border border-border bg-elevated py-2 pl-3 pr-8 text-xs font-medium text-text-primary outline-none focus:border-green-500 sm:min-w-[10.5rem] sm:flex-none sm:text-sm"
     >
       @foreach ($periodLabels as $value => $label)
         <option value="{{ $value }}" @selected($period === $value)>Sort by : {{ $label }}</option>
@@ -52,7 +52,7 @@
     </select>
   </div>
 
-  <div class="grid gap-4 overflow-visible md:grid-cols-2 xl:grid-cols-4">
+  <div class="grid grid-cols-1 gap-3 overflow-visible sm:grid-cols-2 sm:gap-4 xl:grid-cols-4">
     <x-ui.credit-stat-card label="Sent" icon="send" data-credit-key="sent" :value="number_format((int) ($credits['sent'] ?? 0)).'/'.number_format((int) ($credits['sent_limit'] ?? 1000))" />
 
     <x-ui.credit-stat-card

@@ -239,11 +239,11 @@
   <button
     type="button"
     data-open-modal="export-by-date"
-    class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-elevated px-2.5 text-xs font-medium text-text-body transition hover:bg-surface"
+    class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-elevated px-2 text-xs font-medium text-text-body transition hover:bg-surface sm:px-2.5"
     title="Export by date"
   >
-    <x-icons.nav-icon name="document-text" class="size-3.5" />
-    <span class="hidden md:inline">Export by date</span>
+    <x-icons.nav-icon name="document-text" class="size-3.5 shrink-0" />
+    <span>Export by date</span>
   </button>
 
   <div class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border bg-elevated px-2.5 text-xs font-medium text-text-body">
