@@ -116,9 +116,9 @@
         </x-slot:actions>
       </x-ui.listing-toolbar>
 
-      <div class="flex gap-0 border-b-2 border-blue-50">
-        <a href="{{ route('templates.index', array_merge($tabQuery, ['tab' => 'free', 'sort' => $currentSort ?? 'updated_at', 'direction' => $currentDirection ?? 'desc'])) }}" @class(['fd-tab px-9 py-2.5 transition-colors', 'border-b-2 border-green-500 bg-green-100' => $isFreeTab, 'hover:bg-surface' => ! $isFreeTab])>Free Templates</a>
-        <a href="{{ route('templates.index', array_merge($tabQuery, ['tab' => 'approved', 'sort' => $currentSort ?? 'updated_at', 'direction' => $currentDirection ?? 'desc'])) }}" @class(['fd-tab px-9 py-2.5 transition-colors', 'border-b-2 border-green-500 bg-green-100' => ! $isFreeTab, 'hover:bg-surface' => $isFreeTab])>Regular Templates</a>
+      <div class="flex gap-0 overflow-x-auto border-b-2 border-blue-50 [-webkit-overflow-scrolling:touch]">
+        <a href="{{ route('templates.index', array_merge($tabQuery, ['tab' => 'free', 'sort' => $currentSort ?? 'updated_at', 'direction' => $currentDirection ?? 'desc'])) }}" @class(['fd-tab shrink-0 px-4 py-2.5 transition-colors sm:px-9', 'border-b-2 border-green-500 bg-green-100' => $isFreeTab, 'hover:bg-surface' => ! $isFreeTab])>Free Templates</a>
+        <a href="{{ route('templates.index', array_merge($tabQuery, ['tab' => 'approved', 'sort' => $currentSort ?? 'updated_at', 'direction' => $currentDirection ?? 'desc'])) }}" @class(['fd-tab shrink-0 px-4 py-2.5 transition-colors sm:px-9', 'border-b-2 border-green-500 bg-green-100' => ! $isFreeTab, 'hover:bg-surface' => $isFreeTab])>Regular Templates</a>
       </div>
     </div>
 

@@ -36,7 +36,7 @@
     $deleteActions = ['trash', 'delete'];
 @endphp
 
-<div {{ $attributes->class('flex items-center justify-center gap-6') }}>
+<div {{ $attributes->class('flex items-center justify-center gap-3 sm:gap-6') }}>
   @foreach ($actions as $action)
     @php
       $href = $links[$action] ?? null;

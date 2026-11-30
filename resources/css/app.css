@@ -1176,7 +1176,6 @@ body.builder-fullscreen > .flex > div > .min-h-0 > main > .flex > .flex-col:firs
 }
 
 [data-listing-toolbar] {
-    flex-wrap: nowrap;
     overflow: visible;
 }
 
@@ -1185,9 +1184,14 @@ body.builder-fullscreen > .flex > div > .min-h-0 > main > .flex > .flex-col:firs
 }
 
 [data-listing-toolbar] .fd-select {
-    width: 9.25rem;
-    min-width: 9.25rem;
-    flex-shrink: 0;
+    width: 100%;
+    min-width: 0;
+}
+
+[data-listing-toolbar] [data-listing-sort-wrap] .fd-select,
+[data-listing-toolbar] [data-listing-filters] .fd-select {
+    width: 100%;
+    min-width: 0;
 }
 
 [data-listing-toolbar] .fd-select__option {
@@ -1197,6 +1201,41 @@ body.builder-fullscreen > .flex > div > .min-h-0 > main > .flex > .flex-col:firs
 
 [data-listing-toolbar] .fd-select__menu {
     z-index: 9999;
+}
+
+/* Filter wrappers from pages often hardcode min-w-[140px] — let them flex on phones. */
+@media (max-width: 639px) {
+    [data-listing-toolbar] [data-listing-filters] > * {
+        min-width: 0 !important;
+        width: 100%;
+        max-width: none;
+    }
+
+    [data-listing-toolbar] [data-listing-actions] > a,
+    [data-listing-toolbar] [data-listing-actions] > button,
+    [data-listing-toolbar] [data-listing-actions] > .fd-btn {
+        width: 100%;
+        justify-content: center;
+        min-height: 2.75rem;
+        padding-left: 0.75rem;
+        padding-right: 0.75rem;
+        font-size: 0.8125rem;
+        white-space: nowrap;
+    }
+
+    /* Single primary action can span both columns when alone */
+    [data-listing-toolbar] [data-listing-actions] > :only-child {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (min-width: 1024px) {
+    [data-listing-toolbar] [data-listing-sort-wrap] .fd-select,
+    [data-listing-toolbar] [data-listing-filters] .fd-select {
+        width: 9.25rem;
+        min-width: 9.25rem;
+        flex-shrink: 0;
+    }
 }
 
 .template-editor-btn {
@@ -1593,5 +1632,31 @@ body[data-app-shell] {
 
     [data-app-main] {
         padding-bottom: max(0.25rem, env(safe-area-inset-bottom, 0px));
+    }
+}
+
+/* Mobile popups / simple centered modals → bottom sheet */
+@media (max-width: 639px) {
+    .fixed.inset-0.z-50.items-center.justify-center,
+    .fixed.inset-0.z-\[100\].items-center.justify-center {
+        align-items: flex-end !important;
+        padding: 0 !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .fixed.inset-0.z-50.items-center.justify-center > div[class*='max-w-'],
+    .fixed.inset-0.z-\[100\].items-center.justify-center > div[class*='max-w-'] {
+        width: 100% !important;
+        max-width: 100% !important;
+        max-height: min(92dvh, 100%);
+        margin: 0 !important;
+        overflow-y: auto;
+        border-bottom-left-radius: 0 !important;
+        border-bottom-right-radius: 0 !important;
+        border-top-left-radius: 1.25rem !important;
+        border-top-right-radius: 1.25rem !important;
+        padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px));
     }
 }

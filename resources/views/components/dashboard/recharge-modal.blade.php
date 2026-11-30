@@ -25,14 +25,15 @@
     aria-labelledby="recharge-wallet-title"
     data-recharge-modal
   >
-    <div class="flex min-h-full items-center justify-center p-4 sm:p-6" data-recharge-backdrop>
-      <div class="my-auto flex w-full max-w-[520px] flex-col gap-6 rounded-[20px] bg-elevated p-6 shadow-[0px_4px_6px_rgba(0,0,0,0.1)]" data-recharge-panel>
+    <div class="flex min-h-full items-end justify-center p-0 sm:items-center sm:p-6" data-recharge-backdrop>
+      <div class="my-0 flex w-full max-w-[520px] flex-col gap-5 rounded-t-[20px] bg-elevated p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0px_4px_6px_rgba(0,0,0,0.1)] sm:my-auto sm:gap-6 sm:rounded-[20px] sm:p-6 sm:pb-6" data-recharge-panel>
+        <div class="mx-auto h-1 w-10 rounded-full bg-border sm:hidden" aria-hidden="true"></div>
         <div class="flex flex-col gap-3">
-          <div class="flex items-center gap-4">
-            <h2 id="recharge-wallet-title" class="flex-1 text-2xl font-bold leading-[1.5] text-text-primary" style="font-family: var(--font-display)">
+          <div class="flex items-center gap-3 sm:gap-4">
+            <h2 id="recharge-wallet-title" class="flex-1 text-xl font-bold leading-[1.5] text-text-primary sm:text-2xl" style="font-family: var(--font-display)">
               Recharge Your Wallet
             </h2>
-            <button type="button" data-recharge-close class="relative size-6 shrink-0 rounded hover:bg-muted-surface" aria-label="Close">
+            <button type="button" data-recharge-close class="relative flex size-9 shrink-0 items-center justify-center rounded hover:bg-muted-surface sm:size-6" aria-label="Close">
               <img src="{{ asset('images/inbox/modals/close-square.svg') }}" alt="" class="size-6" width="24" height="24">
             </button>
           </div>

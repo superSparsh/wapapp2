@@ -143,11 +143,12 @@
   </div>
 
   {{-- Create Chatbot Modal --}}
-  <div id="modal-create-chatbot" class="fixed inset-0 z-50 hidden items-center justify-center bg-overlay" data-modal>
-    <div class="w-full max-w-md rounded-xl bg-elevated p-6 shadow-xl">
-      <div class="flex items-center justify-between">
+  <div id="modal-create-chatbot" class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 sm:items-center sm:p-4" data-modal>
+    <div class="w-full max-w-md rounded-t-[20px] bg-elevated p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-xl sm:p-6 sm:pb-6">
+      <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" aria-hidden="true"></div>
+      <div class="flex items-center justify-between gap-3">
         <h3 class="text-lg font-semibold text-text-primary">Create Chatbot Flow</h3>
-        <button type="button" id="close-create-modal" class="text-text-muted hover:text-text-body text-xl">&times;</button>
+        <button type="button" id="close-create-modal" class="flex size-9 shrink-0 items-center justify-center rounded-lg text-xl text-text-muted hover:bg-muted-surface hover:text-text-body" aria-label="Close">&times;</button>
       </div>
       <form id="create-chatbot-form" class="mt-4 flex flex-col gap-4">
         <div id="create-form-errors" class="hidden rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700"></div>
@@ -183,9 +184,9 @@
             Using: {{ $whatsappLines->first()->displayLabel() }}
           </div>
         @endif
-        <div class="flex justify-end gap-3">
-          <button type="button" id="cancel-create-modal" class="rounded-lg border border-divider bg-surface px-4 py-2 text-sm font-semibold text-text-body">Cancel</button>
-          <button type="submit" id="create-submit-btn" class="rounded-lg bg-green-500 px-4 py-2 text-sm font-semibold text-white">Create &amp; Open Builder</button>
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+          <button type="button" id="cancel-create-modal" class="min-h-11 rounded-lg border border-divider bg-surface px-4 py-2.5 text-sm font-semibold text-text-body">Cancel</button>
+          <button type="submit" id="create-submit-btn" class="min-h-11 rounded-lg bg-green-500 px-4 py-2.5 text-sm font-semibold text-white">Create &amp; Open Builder</button>
         </div>
       </form>
     </div>
