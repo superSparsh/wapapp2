@@ -8,7 +8,7 @@
   $chartHeight = 140;
 @endphp
 
-<div class="relative min-h-[220px] w-full overflow-hidden rounded-xl border border-[#e6e9ee] bg-elevated p-4" data-subscribers-chart>
+<div class="relative min-h-[200px] w-full min-w-0 overflow-hidden rounded-xl border border-[#e6e9ee] bg-elevated p-3 sm:min-h-[220px] sm:p-4" data-subscribers-chart>
   @if ($points->isEmpty())
     <p class="py-16 text-center text-sm text-text-muted">No subscriber growth data yet.</p>
   @else

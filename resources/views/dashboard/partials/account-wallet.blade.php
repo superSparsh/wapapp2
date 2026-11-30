@@ -39,7 +39,7 @@
         <div class="flex size-8 shrink-0 items-center justify-center rounded-full bg-green-50">
           <img src="{{ asset('images/icons/tick-circle.svg') }}" alt="" class="size-4" width="16" height="16">
         </div>
-        <p class="fd-label text-sm text-primary-2">
+        <p class="fd-label min-w-0 flex-1 text-sm leading-snug text-primary-2">
           @if ($planName)
             You are subscribed to {{ $planName }} plan
           @elseif ($hasSubscription)
@@ -53,7 +53,7 @@
         <div class="flex size-8 shrink-0 items-center justify-center rounded-full {{ $validityUrgent ? 'bg-red-50' : 'bg-blue-50' }}">
           <img src="{{ asset('images/icons/clipboard-text.svg') }}" alt="" class="size-4" width="16" height="16">
         </div>
-        <p class="fd-label text-sm {{ $validityUrgent ? 'text-danger-red' : 'text-primary-2' }}">
+        <p class="fd-label min-w-0 flex-1 text-sm leading-snug {{ $validityUrgent ? 'text-danger-red' : 'text-primary-2' }}">
           @if ($expiresAt)
             Expires on {{ $expiresAt->format('F d, Y') }}
           @elseif ($hasPlan || $hasSubscription)

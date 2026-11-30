@@ -197,46 +197,120 @@ function updateServiceFreeInfo(root, credits) {
 }
 
 function initCreditInfoPopovers(root) {
-    // CSS group-hover shows the tooltip; JS only keeps tall/right-edge panels inside the viewport.
+    let floating = document.querySelector('[data-credit-info-floating]');
+    if (!floating) {
+        floating = document.createElement('div');
+        floating.dataset.creditInfoFloating = '1';
+        floating.className =
+            'fixed z-[200] hidden max-h-[min(70dvh,24rem)] w-[min(20rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-xl border border-border bg-elevated p-3 text-left shadow-lg [-webkit-overflow-scrolling:touch]';
+        floating.setAttribute('role', 'tooltip');
+        document.body.appendChild(floating);
+    }
+
+    let openTrigger = null;
+
+    const hide = () => {
+        floating.classList.add('hidden');
+        floating.innerHTML = '';
+        floating.style.left = '';
+        floating.style.top = '';
+        if (openTrigger) {
+            openTrigger.setAttribute('aria-expanded', 'false');
+            openTrigger = null;
+        }
+    };
+
+    const viewportSize = () => {
+        const vv = window.visualViewport;
+        // position:fixed uses the layout viewport; clamp with the smaller of layout/visual widths.
+        return {
+            width: Math.min(window.innerWidth, vv?.width ?? window.innerWidth),
+            height: Math.min(window.innerHeight, vv?.height ?? window.innerHeight),
+        };
+    };
+
+    const place = (trigger) => {
+        const source = trigger.querySelector('[data-credit-info-body]');
+        if (!source) {
+            return;
+        }
+
+        floating.innerHTML = source.innerHTML;
+        floating.classList.remove('hidden');
+        floating.style.left = '0px';
+        floating.style.top = '0px';
+
+        const triggerRect = trigger.getBoundingClientRect();
+        const panelRect = floating.getBoundingClientRect();
+        const margin = 12;
+        const { width: viewW, height: viewH } = viewportSize();
+
+        let left = triggerRect.left + triggerRect.width / 2 - panelRect.width / 2;
+        left = Math.max(margin, Math.min(left, viewW - panelRect.width - margin));
+
+        let top = triggerRect.bottom + 8;
+        if (top + panelRect.height > viewH - margin) {
+            const above = triggerRect.top - panelRect.height - 8;
+            top = above >= margin ? above : Math.max(margin, viewH - panelRect.height - margin);
+        }
+
+        floating.style.left = `${Math.round(left)}px`;
+        floating.style.top = `${Math.round(top)}px`;
+        trigger.setAttribute('aria-expanded', 'true');
+        openTrigger = trigger;
+    };
+
     root.querySelectorAll('[data-credit-info-trigger]').forEach((trigger) => {
         if (trigger.dataset.creditInfoBound === '1') {
             return;
         }
         trigger.dataset.creditInfoBound = '1';
 
-        const panel = trigger.querySelector('[data-credit-info-panel]');
-        if (!panel) {
-            return;
-        }
-
-        const place = () => {
-            panel.style.transform = '';
-            panel.style.left = '50%';
-            panel.style.right = 'auto';
-            panel.style.bottom = 'calc(100% + 10px)';
-            panel.style.top = 'auto';
-
-            const rect = panel.getBoundingClientRect();
-            const margin = 12;
-            let shiftX = 0;
-
-            if (rect.left < margin) {
-                shiftX = margin - rect.left;
-            } else if (rect.right > window.innerWidth - margin) {
-                shiftX = (window.innerWidth - margin) - rect.right;
-            }
-
-            if (rect.top < margin) {
-                panel.style.bottom = 'auto';
-                panel.style.top = 'calc(100% + 10px)';
-            }
-
-            panel.style.transform = `translateX(calc(-50% + ${Math.round(shiftX)}px))`;
+        const show = () => {
+            place(trigger);
         };
 
-        trigger.addEventListener('mouseenter', () => requestAnimationFrame(place));
-        trigger.addEventListener('focus', () => requestAnimationFrame(place));
+        // Desktop hover
+        trigger.addEventListener('mouseenter', () => {
+            if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+                show();
+            }
+        });
+        trigger.addEventListener('mouseleave', (event) => {
+            if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+                return;
+            }
+            if (event.relatedTarget instanceof Node && floating.contains(event.relatedTarget)) {
+                return;
+            }
+            hide();
+        });
+
+        // Mobile / keyboard: tap or click toggles (hover alone is unreliable on touch).
+        trigger.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (openTrigger === trigger && !floating.classList.contains('hidden')) {
+                hide();
+                return;
+            }
+            show();
+        });
     });
+
+    document.addEventListener('pointerdown', (event) => {
+        if (!(event.target instanceof Element)) {
+            return;
+        }
+        if (event.target.closest('[data-credit-info-trigger]') || event.target.closest('[data-credit-info-floating]')) {
+            return;
+        }
+        hide();
+    });
+
+    window.addEventListener('resize', hide);
+    window.visualViewport?.addEventListener('resize', hide);
+    window.addEventListener('scroll', hide, true);
 }
 
 function initCreditsFilter(root) {

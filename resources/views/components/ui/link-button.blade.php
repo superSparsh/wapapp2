@@ -21,6 +21,6 @@
   };
 @endphp
 
-<a {{ $attributes->merge(['class' => "fd-btn inline-flex items-center justify-center {$radius} {$sizeClass} transition-colors {$classes}"]) }}>
+<a {{ $attributes->merge(['class' => "fd-btn inline-flex min-w-0 max-w-full items-center justify-center {$radius} {$sizeClass} transition-colors {$classes}"]) }}>
   {{ $slot }}
 </a>

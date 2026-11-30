@@ -21,15 +21,15 @@
 @endphp
 
 <x-layouts.app title="Wallet History - WapApp" active="dashboard">
-  <div class="flex flex-col">
-    <div class="flex flex-col gap-4 p-4">
-      <x-dashboard.page-header
-        title="Wallet History"
-        subtitle="Recent wallet credits and withdrawals."
-      />
+  <div class="flex min-w-0 flex-col overflow-x-hidden">
+    <x-dashboard.page-header
+      title="Wallet History"
+      subtitle="Recent wallet credits and withdrawals."
+    />
 
-      <div class="flex flex-wrap items-center justify-between gap-4">
-        <form method="GET" action="{{ route('dashboard.wallet') }}" class="flex w-full max-w-[550px] items-center gap-3 rounded-lg bg-elevated p-3">
+    <div class="flex min-w-0 flex-col gap-3 px-3 pb-3 sm:gap-4 sm:px-4 sm:pb-4">
+      <div class="flex min-w-0 flex-col gap-3 sm:gap-4">
+        <form method="GET" action="{{ route('dashboard.wallet') }}" class="flex w-full min-w-0 max-w-[550px] items-center gap-3 rounded-lg bg-elevated p-3">
           <input type="hidden" name="period" value="{{ $period }}">
           @if (filled($from))
             <input type="hidden" name="from" value="{{ $from }}">
@@ -46,17 +46,17 @@
             name="q"
             value="{{ $search }}"
             placeholder="Search by description or payment ID"
-            class="w-full border-0 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-muted"
+            class="min-w-0 w-full border-0 bg-transparent text-sm text-text-primary outline-none placeholder:text-text-muted"
           >
         </form>
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
           <a
             href="{{ route('dashboard.wallet.campaigns') }}"
-            class="fd-btn inline-flex shrink-0 items-center justify-center gap-2 rounded border border-border-light bg-elevated px-4 py-3 text-sm font-semibold text-green-500 hover:bg-surface"
+            class="fd-btn col-span-2 inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded border border-border-light bg-elevated px-3 py-2.5 text-xs font-semibold text-green-500 hover:bg-surface sm:col-auto sm:px-4 sm:py-3 sm:text-sm"
           >
-            By campaign
+            <span class="truncate">By campaign</span>
           </a>
-          <form method="GET" action="{{ route('dashboard.wallet') }}" class="shrink-0">
+          <form method="GET" action="{{ route('dashboard.wallet') }}" class="min-w-0">
             @if (filled($search))
               <input type="hidden" name="q" value="{{ $search }}">
             @endif
@@ -73,7 +73,7 @@
               name="category"
               data-native-select="true"
               onchange="this.form.submit()"
-              class="min-w-[9.5rem] rounded-lg border border-border bg-elevated py-2.5 pl-3 pr-8 text-sm font-medium text-text-primary outline-none focus:border-green-500"
+              class="w-full min-w-0 rounded-lg border border-border bg-elevated py-2.5 pl-3 pr-8 text-xs font-medium text-text-primary outline-none focus:border-green-500 sm:min-w-[9.5rem] sm:w-auto sm:text-sm"
             >
               <option value="" @selected(blank($category))>Category : All</option>
               @foreach ($categoryOptions as $value => $label)
@@ -81,7 +81,7 @@
               @endforeach
             </select>
           </form>
-          <form method="GET" action="{{ route('dashboard.wallet') }}" class="flex flex-wrap items-center gap-2">
+          <form method="GET" action="{{ route('dashboard.wallet') }}" class="col-span-2 flex min-w-0 flex-wrap items-center gap-2">
             @if (filled($search))
               <input type="hidden" name="q" value="{{ $search }}">
             @endif
@@ -95,22 +95,22 @@
               type="date"
               name="from"
               value="{{ $from }}"
-              class="rounded-lg border border-border bg-elevated px-3 py-2.5 text-sm text-text-primary outline-none focus:border-green-500"
+              class="min-w-0 flex-1 rounded-lg border border-border bg-elevated px-3 py-2.5 text-sm text-text-primary outline-none focus:border-green-500 sm:flex-none"
             >
-            <span class="text-xs text-text-muted">to</span>
+            <span class="shrink-0 text-xs text-text-muted">to</span>
             <label class="sr-only" for="wallet_to">To date</label>
             <input
               id="wallet_to"
               type="date"
               name="to"
               value="{{ $to }}"
-              class="rounded-lg border border-border bg-elevated px-3 py-2.5 text-sm text-text-primary outline-none focus:border-green-500"
+              class="min-w-0 flex-1 rounded-lg border border-border bg-elevated px-3 py-2.5 text-sm text-text-primary outline-none focus:border-green-500 sm:flex-none"
             >
-            <button type="submit" class="fd-btn rounded border border-border-light bg-elevated px-3 py-2.5 text-sm font-semibold text-green-500 hover:bg-surface">
+            <button type="submit" class="fd-btn w-full rounded border border-border-light bg-elevated px-3 py-2.5 text-xs font-semibold text-green-500 hover:bg-surface sm:w-auto sm:text-sm">
               Apply
             </button>
           </form>
-          <form method="GET" action="{{ route('dashboard.wallet') }}" class="shrink-0">
+          <form method="GET" action="{{ route('dashboard.wallet') }}" class="min-w-0">
             @if (filled($search))
               <input type="hidden" name="q" value="{{ $search }}">
             @endif
@@ -129,7 +129,7 @@
               name="period"
               data-native-select="true"
               onchange="this.form.submit()"
-              class="min-w-[10.5rem] rounded-lg border border-border bg-elevated py-2.5 pl-3 pr-8 text-sm font-medium text-text-primary outline-none focus:border-green-500"
+              class="w-full min-w-0 rounded-lg border border-border bg-elevated py-2.5 pl-3 pr-8 text-xs font-medium text-text-primary outline-none focus:border-green-500 sm:min-w-[10.5rem] sm:w-auto sm:text-sm"
             >
               @foreach ($periodLabels as $value => $label)
                 <option value="{{ $value }}" @selected($period === $value && blank($from) && blank($to))>Sort by : {{ $label }}</option>
@@ -138,27 +138,27 @@
           </form>
           <a
             href="{{ route('dashboard.wallet.export', $exportQuery) }}"
-            class="fd-btn inline-flex shrink-0 items-center justify-center gap-2 rounded border border-green-500 bg-elevated px-4 py-3 text-sm font-semibold text-green-500 hover:bg-surface"
+            class="fd-btn inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded border border-green-500 bg-elevated px-3 py-2.5 text-xs font-semibold text-green-500 hover:bg-surface sm:px-4 sm:py-3 sm:text-sm"
           >
-            <img src="{{ asset('images/automation/export-csv.svg') }}" alt="" class="size-4" width="16" height="16">
-            Export CSV
+            <img src="{{ asset('images/automation/export-csv.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
+            <span class="truncate">Export CSV</span>
           </a>
           <a
             href="{{ route('dashboard', ['modal' => 'recharge']) }}"
-            class="fd-btn inline-flex shrink-0 items-center justify-center gap-2 rounded bg-green-500 px-4 py-3 text-primary-2"
+            class="fd-btn inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded bg-green-500 px-3 py-2.5 text-xs text-primary-2 sm:px-4 sm:py-3 sm:text-sm"
           >
-            <img src="{{ asset('images/icons/add-linear.svg') }}" alt="" class="size-5" width="20" height="20">
-            Add Credits
+            <img src="{{ asset('images/icons/add-linear.svg') }}" alt="" class="size-4 shrink-0 sm:size-5" width="20" height="20">
+            <span class="truncate">Add Credits</span>
           </a>
         </div>
       </div>
     </div>
 
     @if (session('status'))
-      <div class="mx-4 rounded-lg bg-green-50 p-3 text-sm text-primary-2">{{ session('status') }}</div>
+      <div class="mx-3 rounded-lg bg-green-50 p-3 text-sm text-primary-2 sm:mx-4">{{ session('status') }}</div>
     @endif
 
-    <section class="bg-surface px-4 pb-4">
+    <section class="bg-surface px-3 pb-3 sm:px-4 sm:pb-4">
       <div class="overflow-hidden rounded-xl bg-elevated shadow-[0px_4px_6px_rgba(0,0,0,0.04)]">
         <div class="overflow-x-auto">
           <table class="w-full min-w-[900px] text-left">

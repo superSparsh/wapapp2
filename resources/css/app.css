@@ -172,6 +172,8 @@
         font-size: 14px;
         font-weight: 600;
         line-height: 1.5;
+        max-width: 100%;
+        box-sizing: border-box;
     }
 
     .fd-btn-sm {
@@ -179,6 +181,8 @@
         font-size: 12px;
         font-weight: 600;
         line-height: 1.5;
+        max-width: 100%;
+        box-sizing: border-box;
     }
 
     .fd-tab {
@@ -1215,12 +1219,17 @@ body.builder-fullscreen > .flex > div > .min-h-0 > main > .flex > .flex-col:firs
     [data-listing-toolbar] [data-listing-actions] > button,
     [data-listing-toolbar] [data-listing-actions] > .fd-btn {
         width: 100%;
+        max-width: 100%;
         justify-content: center;
         min-height: 2.75rem;
         padding-left: 0.75rem;
         padding-right: 0.75rem;
         font-size: 0.8125rem;
-        white-space: nowrap;
+        line-height: 1.25;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        text-align: center;
     }
 
     /* Single primary action can span both columns when alone */
@@ -1632,6 +1641,55 @@ body[data-app-shell] {
 
     [data-app-main] {
         padding-bottom: max(0.25rem, env(safe-area-inset-bottom, 0px));
+    }
+}
+
+/* Keep button labels inside the control on small screens */
+@media (max-width: 639px) {
+    .fd-btn,
+    .fd-btn-sm,
+    a.fd-btn,
+    a.fd-btn-sm,
+    button.fd-btn,
+    button.fd-btn-sm,
+    [data-listing-actions] a,
+    [data-listing-actions] button {
+        max-width: 100%;
+        min-width: 0;
+        overflow: hidden;
+        text-align: center;
+        white-space: normal;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+        box-sizing: border-box;
+    }
+
+    .fd-btn > span,
+    .fd-btn-sm > span,
+    a.fd-btn > span,
+    a.fd-btn-sm > span,
+    [data-listing-actions] a > span,
+    [data-listing-actions] button > span {
+        min-width: 0;
+        max-width: 100%;
+        display: inline-block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Cards never spill horizontally */
+    [data-dashboard-credits] .grid > *,
+    [data-dashboard-campaign-review],
+    .rounded-xl.border.bg-elevated,
+    .rounded-lg.border.bg-elevated {
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    /* Credit info floating panel stays on-screen */
+    [data-credit-info-floating] {
+        max-width: calc(100vw - 1.5rem) !important;
     }
 }
 

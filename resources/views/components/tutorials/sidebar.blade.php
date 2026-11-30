@@ -3,8 +3,8 @@
   'search' => '',
 ])
 
-<aside class="flex w-full shrink-0 flex-col gap-3 lg:sticky lg:top-4 lg:w-[280px] lg:max-h-[calc(100vh-2rem)]">
-  <label class="flex shrink-0 items-center gap-3 overflow-hidden rounded-lg border border-solid border-[#707070] p-3">
+<aside class="flex h-full min-h-0 w-full shrink-0 flex-col gap-3 lg:sticky lg:top-4 lg:w-[280px] lg:max-h-[calc(100dvh-2rem)]">
+  <label class="flex shrink-0 items-center gap-3 overflow-hidden rounded-lg border border-solid border-border p-3">
     <img src="{{ asset('images/tutorials/search.svg') }}" alt="" class="size-5 shrink-0" width="20" height="20">
     <input
       id="tutorial-search"
@@ -16,7 +16,7 @@
     >
   </label>
 
-  <div id="tutorial-sidebar-list" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-y-contain pr-1">
+  <div id="tutorial-sidebar-list" class="min-h-0 flex-1 space-y-1 overflow-y-auto overscroll-y-contain pr-1 [-webkit-overflow-scrolling:touch]">
     @forelse ($categories as $index => $category)
       @php
         $categorySearch = mb_strtolower($category['label']);

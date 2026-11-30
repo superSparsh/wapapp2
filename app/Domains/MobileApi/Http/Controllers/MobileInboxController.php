@@ -273,7 +273,95 @@ class MobileInboxController extends Controller
             $request->integer('conversation_id') ?: null,
         );
 
-        return $this->exportService->exportConversation($conversation);
+        $from = $request->filled('from') ? $request->date('from') : null;
+        $to = $request->filled('to') ? $request->date('to') : null;
+
+        return $this->exportService->exportConversation(
+            $conversation,
+            (string) $request->input('content', InboxExportService::CONTENT_BOTH),
+            $from,
+            $to,
+        );
+    }
+
+    /**
+     * Bulk export chats by date range (web "Export by date" parity, no AI).
+     * GET /mobile/inbox/export-all?whatsapp_number=&from=&to=&content=
+     */
+    public function exportAll(Request $request): StreamedResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'whatsapp_number' => ['required', 'string', 'max:32'],
+            'from' => ['required', 'date'],
+            'to' => ['required', 'date', 'after_or_equal:from'],
+            'content' => ['nullable', 'string', 'in:messages,flow_responses,both'],
+            'skip_phones' => ['nullable'],
+            'days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'unread_only' => ['nullable'],
+            'unreadOnly' => ['nullable'],
+            'q' => ['nullable', 'string', 'max:191'],
+            'search' => ['nullable', 'string', 'max:191'],
+        ]);
+
+        $line = $this->lines->resolve($validated['whatsapp_number']);
+        $from = $request->date('from');
+        $to = $request->date('to');
+        $lookbackDays = isset($validated['days'])
+            ? (int) $validated['days']
+            : max(1, (int) $from->diffInDays($to) + 1);
+
+        $skipRaw = $request->input('skip_phones');
+        $excludePhones = [];
+        if (is_array($skipRaw)) {
+            $excludePhones = array_values(array_filter(array_map('strval', $skipRaw)));
+        } elseif (is_string($skipRaw) && trim($skipRaw) !== '') {
+            $excludePhones = preg_split('/[\s,;]+/', trim($skipRaw), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        }
+
+        return $this->exportService->exportFilteredThreads(
+            line: $line,
+            search: $request->input('search') ?: $request->input('q'),
+            unreadOnly: $request->boolean('unread_only') || $request->boolean('unreadOnly'),
+            lookbackDays: $lookbackDays,
+            from: $from,
+            to: $to,
+            excludePhones: $excludePhones,
+            content: (string) ($validated['content'] ?? InboxExportService::CONTENT_MESSAGES),
+            queryService: $this->queryService,
+        );
+    }
+
+    /**
+     * Mark all unread conversations as read for the active WhatsApp line.
+     * POST /mobile/inbox/mark-all-read  body: whatsapp_number, optional days
+     */
+    public function markAllRead(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'whatsapp_number' => ['required', 'string', 'max:32'],
+            'days' => ['nullable', 'integer', 'min:1', 'max:365'],
+        ]);
+
+        $line = $this->lines->resolve($validated['whatsapp_number']);
+        $lookbackDays = isset($validated['days'])
+            ? (int) $validated['days']
+            : (int) config('inbox.default_lookback_days', 7);
+
+        $updated = $this->messageService->markAllReadForLine(
+            line: $line,
+            queryService: $this->queryService,
+            lookbackDays: $lookbackDays,
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => $updated > 0
+                ? "Marked {$updated} conversation(s) as read"
+                : 'No unread conversations to mark',
+            'data' => [
+                'updated' => $updated,
+            ],
+        ]);
     }
 
     public function updateConversationStatus(Request $request): JsonResponse

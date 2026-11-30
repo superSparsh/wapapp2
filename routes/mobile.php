@@ -56,6 +56,8 @@ Route::prefix('v1/mobile')->middleware('jwt.auth')->group(function (): void {
         Route::get('conversations/sub-reply/{sub_reply_id}', [MobileInboxController::class, 'getSubReplyConversations']);
         Route::post('conversations/multiple', [MobileInboxController::class, 'getMultipleConversations']);
         Route::post('conversations/export', [MobileInboxController::class, 'exportConversation']);
+        Route::get('export-all', [MobileInboxController::class, 'exportAll']);
+        Route::post('mark-all-read', [MobileInboxController::class, 'markAllRead']);
         Route::get('conversation', [MobileInboxController::class, 'getConversation']);
         Route::post('conversation/status', [MobileInboxController::class, 'updateConversationStatus']);
 

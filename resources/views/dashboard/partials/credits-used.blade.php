@@ -32,11 +32,11 @@
   data-dashboard-credits
   data-credits-url="{{ route('dashboard.credits') }}"
 >
-  <div class="flex flex-wrap items-center gap-2 sm:gap-4">
+  <div class="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
     <h2 class="fd-section-title min-w-0 flex-1 basis-full sm:basis-auto">Credits Used</h2>
-    <button type="button" data-credits-refresh class="fd-btn inline-flex items-center gap-2 rounded-lg border border-border bg-elevated px-2.5 py-2 text-xs font-medium text-text-primary transition-colors sm:gap-2.5 sm:px-3 sm:text-sm">
-      <span data-refresh-text>Refresh</span>
-      <x-icons.nav-icon name="refresh-2" class="size-4" data-refresh-icon />
+    <button type="button" data-credits-refresh class="fd-btn inline-flex min-h-10 min-w-0 items-center justify-center gap-2 rounded-lg border border-border bg-elevated px-2.5 py-2 text-xs font-medium text-text-primary transition-colors sm:gap-2.5 sm:px-3 sm:text-sm">
+      <span data-refresh-text class="truncate">Refresh</span>
+      <x-icons.nav-icon name="refresh-2" class="size-4 shrink-0" data-refresh-icon />
     </button>
     <label class="sr-only" for="credits_period">Sort by period</label>
     <select

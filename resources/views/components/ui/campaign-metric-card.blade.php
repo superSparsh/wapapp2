@@ -22,19 +22,19 @@ $iconName = $iconMap[$icon] ?? 'task';
 $barWidth = is_numeric($percent) ? $percent . '%' : $percent;
 @endphp
 
-<div {{ $attributes->class(['flex flex-col gap-2.5 rounded-xl border px-3 py-3 sm:gap-3 sm:px-5 sm:py-4', $styles['border'], $styles['bg']]) }}>
+<div {{ $attributes->class(['flex min-w-0 max-w-full flex-col gap-2.5 overflow-hidden rounded-xl border px-3 py-3 sm:gap-3 sm:px-5 sm:py-4', $styles['border'], $styles['bg']]) }}>
   <div class="flex min-w-0 items-center gap-2">
     @if ($iconSrc)
       <img src="{{ $iconSrc }}" alt="" class="size-5 shrink-0 sm:size-6" width="24" height="24">
     @else
       <x-icons.nav-icon :name="$iconName" class="size-5 sm:size-6" />
     @endif
-    <p class="truncate text-base font-bold leading-[1.5] text-text-primary sm:text-xl" style="font-family: var(--font-display)">{{ $title }}</p>
+    <p class="min-w-0 truncate text-base font-bold leading-[1.5] text-text-primary sm:text-xl" style="font-family: var(--font-display)">{{ $title }}</p>
   </div>
-  <div class="flex items-end justify-between gap-2 sm:gap-4">
-    <p class="min-w-0 leading-none" style="font-family: var(--font-display)">
+  <div class="flex min-w-0 items-end justify-between gap-2 sm:gap-4">
+    <p class="min-w-0 flex-1 leading-none" style="font-family: var(--font-display)">
       <span data-metric-count class="text-[28px] font-semibold text-text-body sm:text-[40px]">{{ $count }}</span>
-      <span class="text-sm text-text-muted sm:text-xl"> of <span data-metric-total>{{ $total }}</span> messages</span>
+      <span class="text-xs text-text-muted sm:text-xl"> of <span data-metric-total>{{ $total }}</span> messages</span>
     </p>
     <span data-metric-percent class="shrink-0 text-lg font-medium tracking-tight sm:text-2xl {{ $styles['text'] }}" style="font-family: var(--font-display)">{{ $percent }}%</span>
   </div>
