@@ -1,17 +1,17 @@
 @php $modal = config('inbox-modals.add-contact'); @endphp
 <x-inbox.modal id="add-contact" :title="$modal['title']" :subtitle="$modal['subtitle']" :wide="false" :open="$open ?? false">
   <x-inbox.modal-form>
-    <form class="flex flex-col gap-6" data-inbox-add-contact-form>
+    <form class="flex min-w-0 flex-col gap-4 sm:gap-6" data-inbox-add-contact-form>
       <x-form.input id="add_contact_name" name="name" placeholder="Enter contact name" required>
         <x-slot:label>Name <span class="text-red-500">*</span></x-slot:label>
       </x-form.input>
 
-      <div class="flex flex-col gap-4 sm:flex-row">
-        <div class="w-full sm:w-[160px]">
+      <div class="flex min-w-0 flex-col gap-4 sm:flex-row">
+        <div class="w-full min-w-0 sm:w-[160px] sm:shrink-0">
           <label for="add_contact_country_code" class="mb-2 block text-sm font-semibold leading-[1.4] text-text-primary">
             Country Code <span class="text-red-500">*</span>
           </label>
-          <x-ui.country-code-select id="add_contact_country_code" name="country_code" required />
+          <x-ui.country-code-select id="add_contact_country_code" name="country_code" required class="min-w-0 max-w-full" />
         </div>
 
         <div class="min-w-0 flex-1">
@@ -21,7 +21,7 @@
         </div>
       </div>
 
-      <div class="flex flex-col gap-2">
+      <div class="flex min-w-0 flex-col gap-2">
         <label for="add_contact_response_type" class="text-sm font-semibold leading-[1.4] text-text-primary">
           Response Type <span class="text-red-500">*</span>
         </label>

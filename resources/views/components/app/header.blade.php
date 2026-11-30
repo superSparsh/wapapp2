@@ -51,11 +51,11 @@
     </button>
 
     @if ($showNotifications ?? true)
-    <div class="relative">
+    <div class="relative shrink-0">
       <button
         type="button"
         data-notifications-menu
-        class="relative flex h-[37px] w-7 items-center justify-center"
+        class="relative flex size-9 items-center justify-center rounded-md"
         aria-label="Notifications"
         aria-expanded="false"
       >

@@ -560,7 +560,25 @@
     }
 
     [data-inbox-toolbar] {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
         gap: 0.5rem;
+        width: 100%;
+        min-width: 0;
+    }
+
+    [data-inbox-toolbar] > .fd-btn,
+    [data-inbox-toolbar] > a.fd-btn,
+    [data-inbox-toolbar] > button.fd-btn,
+    [data-inbox-toolbar] > [data-inbox-filter-dropdown] {
+        min-width: 0;
+    }
+
+    [data-inbox-toolbar] [data-open-modal='add-contact'] {
+        flex: 1 1 100%;
+        max-width: 100%;
+        justify-content: center;
     }
 }
 
@@ -1577,6 +1595,32 @@ body[data-app-shell] {
 [data-mobile-sidebar] {
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Header popovers: stay fully on-screen on phones (absolute+right-0 overflows left of avatar). */
+@media (max-width: 639px) {
+    #notifications-panel,
+    [data-notifications-panel],
+    #user-panel,
+    [data-user-panel],
+    #admin-notifications-panel,
+    [data-admin-notifications-panel] {
+        position: fixed !important;
+        left: max(0.75rem, env(safe-area-inset-left, 0px)) !important;
+        right: max(0.75rem, env(safe-area-inset-right, 0px)) !important;
+        top: calc(env(safe-area-inset-top, 0px) + 3.5rem + 0.5rem) !important;
+        width: auto !important;
+        max-width: none !important;
+        max-height: min(70dvh, 28rem);
+        z-index: 60 !important;
+    }
+
+    #notifications-panel [data-notifications-list],
+    [data-notifications-panel] [data-notifications-list],
+    #admin-notifications-panel > .max-h-\[400px\],
+    #admin-notifications-panel > .overflow-y-auto {
+        max-height: min(55dvh, 18rem);
+    }
 }
 
 @media (max-width: 1023px) {

@@ -285,4 +285,83 @@ class MobileInboxTest extends TestCase
             ->assertOk()
             ->assertJsonPath('success', true);
     }
+
+    public function test_mark_all_read_and_add_contact(): void
+    {
+        tenancy()->initialize($this->testTenant);
+
+        $contact = Contact::factory()->create(['name' => 'Unread User', 'phone' => '918888888802']);
+        $conversation = Conversation::factory()->create([
+            'whatsapp_line_id' => $this->testLine->id,
+            'contact_id' => $contact->id,
+            'contact_phone' => $contact->phone,
+            'line_phone' => $this->testLine->phone,
+            'contact_name' => $contact->name,
+            'last_message_at' => now(),
+            'unread_count' => 3,
+        ]);
+
+        tenancy()->end();
+
+        $this->withToken($this->accessToken)
+            ->postJson('/api/v1/mobile/inbox/mark-all-read', [
+                'whatsapp_number' => $this->testLine->phone,
+                'days' => 7,
+            ])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        tenancy()->initialize($this->testTenant);
+        $this->assertSame(0, (int) $conversation->fresh()->unread_count);
+        tenancy()->end();
+
+        $this->withToken($this->accessToken)
+            ->postJson('/api/v1/mobile/inbox/contacts', [
+                'whatsapp_number' => $this->testLine->phone,
+                'name' => 'New Mobile Contact',
+                'phone' => '919876543210',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('success', true);
+    }
+
+    public function test_export_all_by_date_returns_csv(): void
+    {
+        tenancy()->initialize($this->testTenant);
+
+        $contact = Contact::factory()->create(['name' => 'Export User', 'phone' => '918888888803']);
+        $conversation = Conversation::factory()->create([
+            'whatsapp_line_id' => $this->testLine->id,
+            'contact_id' => $contact->id,
+            'contact_phone' => $contact->phone,
+            'line_phone' => $this->testLine->phone,
+            'contact_name' => $contact->name,
+            'last_message_at' => now(),
+            'unread_count' => 0,
+        ]);
+
+        Message::query()->create([
+            'conversation_id' => $conversation->id,
+            'body' => 'Export me',
+            'direction' => MessageDirection::Inbound,
+            'message_type' => MessageType::Text,
+            'status' => MessageStatus::Delivered,
+        ]);
+
+        tenancy()->end();
+
+        $from = now()->subDay()->toDateString();
+        $to = now()->toDateString();
+
+        $response = $this->withToken($this->accessToken)
+            ->get('/api/v1/mobile/inbox/export-all?'.http_build_query([
+                'whatsapp_number' => $this->testLine->phone,
+                'from' => $from,
+                'to' => $to,
+                'content' => 'messages',
+            ]))
+            ->assertOk();
+
+        $this->assertStringContainsString('text/csv', (string) $response->headers->get('content-type'));
+    }
 }

@@ -109,9 +109,8 @@
       aria-expanded="false"
       aria-haspopup="true"
     >
-      <span class="inline-flex items-center gap-1.5">
-        <x-icons.nav-icon name="filter" class="size-3.5 shrink-0 opacity-70" />
-        <span data-inbox-filter-label>Filters</span>
+      <span class="inline-flex min-w-0 items-center gap-1.5">
+        <span data-inbox-filter-label class="truncate">Filters</span>
         @if ($activeFilterCount > 0)
           <span class="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-green-500 px-1 text-[10px] font-semibold text-white">
             {{ $activeFilterCount }}
@@ -239,14 +238,14 @@
   <button
     type="button"
     data-open-modal="export-by-date"
-    class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-elevated px-2 text-xs font-medium text-text-body transition hover:bg-surface sm:px-2.5"
+    class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-elevated px-2 text-xs font-medium text-text-body transition hover:bg-surface sm:px-2.5"
     title="Export by date"
   >
     <x-icons.nav-icon name="document-text" class="size-3.5 shrink-0" />
-    <span>Export by date</span>
+    <span class="truncate"><span class="sm:hidden">Export</span><span class="hidden sm:inline">Export by date</span></span>
   </button>
 
-  <div class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border bg-elevated px-2.5 text-xs font-medium text-text-body">
+  <div class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-elevated px-2.5 text-xs font-medium text-text-body">
     <span class="hidden sm:inline">AI for all</span>
     <span class="sm:hidden">AI</span>
     <x-ui.toggle-switch
@@ -259,11 +258,11 @@
   <button
     type="button"
     data-inbox-notify-toggle
-    class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-elevated px-2.5 text-xs font-medium text-text-body transition hover:bg-surface"
+    class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-elevated px-2.5 text-xs font-medium text-text-body transition hover:bg-surface"
     aria-pressed="false"
     title="Browser notifications for new WhatsApp messages"
   >
-    <x-icons.nav-icon name="bell" class="size-3.5" />
+    <x-icons.nav-icon name="bell" class="size-3.5 shrink-0" />
     <span class="hidden sm:inline" data-inbox-notify-label>Notifications</span>
   </button>
 
@@ -271,12 +270,11 @@
     <button
       type="button"
       data-open-modal="add-contact"
-      class="fd-btn ml-auto inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-green-500 px-2.5 text-sm font-medium text-primary-2 transition hover:opacity-90 sm:px-3"
+      class="fd-btn inline-flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg bg-green-500 px-3 text-xs font-semibold text-primary-2 transition hover:opacity-90 sm:ml-auto sm:flex-none sm:gap-2 sm:px-3 sm:text-sm"
       title="Add New Contact"
     >
-      <x-icons.nav-icon name="add" class="size-5" />
-      <span class="hidden sm:inline">Add New Contact</span>
-      <span class="sm:hidden">Add</span>
+      <x-icons.nav-icon name="add" class="size-4 shrink-0" />
+      <span class="truncate">Add contact</span>
     </button>
   @endif
 </div>

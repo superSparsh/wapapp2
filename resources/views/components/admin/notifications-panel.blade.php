@@ -1,6 +1,6 @@
 <div
   id="admin-notifications-panel"
-  class="absolute right-0 top-[calc(100%+8px)] z-50 hidden w-[380px] overflow-hidden rounded-2xl border border-border bg-elevated shadow-[0px_8px_24px_rgba(0,0,0,0.12)]"
+  class="absolute right-0 top-[calc(100%+8px)] z-50 hidden max-h-[min(70dvh,24rem)] w-[min(380px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-border bg-elevated shadow-[0px_8px_24px_rgba(0,0,0,0.12)]"
   role="menu"
   data-admin-notifications-panel
 >

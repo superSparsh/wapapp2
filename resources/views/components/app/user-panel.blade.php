@@ -22,8 +22,9 @@
 
 <div
   id="user-panel"
-  class="absolute right-0 top-[calc(100%+8px)] z-50 hidden w-[min(320px,calc(100vw-1.5rem))] overflow-hidden rounded-2xl bg-elevated px-4 py-3 shadow-[0px_8px_24px_rgba(0,0,0,0.12)]"
+  class="absolute right-0 top-[calc(100%+8px)] z-50 hidden max-h-[min(70dvh,28rem)] w-[min(320px,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-2xl bg-elevated px-4 py-3 shadow-[0px_8px_24px_rgba(0,0,0,0.12)] [-webkit-overflow-scrolling:touch]"
   role="menu"
+  data-user-panel
 >
   <div class="flex items-center gap-3 rounded-md p-3">
     <img
