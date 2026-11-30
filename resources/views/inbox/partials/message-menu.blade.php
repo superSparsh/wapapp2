@@ -16,7 +16,7 @@
 <div
   id="inbox-message-menu"
   @class([
-    'fixed z-[200] w-[240px] rounded-xl border border-border-light bg-muted-surface p-3 shadow-xl',
+    'fixed z-[220] w-[min(240px,calc(100vw-1.5rem))] rounded-xl border border-border-light bg-muted-surface p-3 shadow-xl',
     'hidden' => ! $menuOpen,
   ])
   role="menu"

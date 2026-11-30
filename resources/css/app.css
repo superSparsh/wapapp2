@@ -427,6 +427,77 @@
     transform: scale(0.85);
 }
 
+/* Mobile / PWA: show either the thread list or the open chat — never both stacked. */
+@media (max-width: 1023px) {
+    [data-inbox-root] [data-inbox-header] {
+        position: relative;
+        z-index: 40;
+    }
+
+    [data-inbox-workspace] {
+        gap: 0 !important;
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+        padding-bottom: 0.75rem !important;
+    }
+
+    [data-inbox-workspace][data-inbox-mobile-view='list'] [data-inbox-chat],
+    [data-inbox-workspace][data-inbox-mobile-view='list'] [data-inbox-chat-empty] {
+        display: none !important;
+    }
+
+    [data-inbox-workspace][data-inbox-mobile-view='list'] [data-inbox-thread-panel] {
+        flex: 1 1 auto !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-height: 0 !important;
+        height: 100%;
+    }
+
+    [data-inbox-workspace][data-inbox-mobile-view='chat'] [data-inbox-thread-panel] {
+        display: none !important;
+    }
+
+    [data-inbox-workspace][data-inbox-mobile-view='chat'] [data-inbox-chat],
+    [data-inbox-workspace][data-inbox-mobile-view='chat'] [data-inbox-chat-empty] {
+        display: flex !important;
+        flex: 1 1 auto !important;
+        width: 100% !important;
+        max-width: none !important;
+        min-height: 0 !important;
+        height: 100%;
+        border-radius: 0.75rem;
+    }
+
+    /* Give the open chat the full main column — hide page chrome. */
+    [data-inbox-root]:has([data-inbox-mobile-view='chat']) [data-inbox-header] {
+        display: none;
+    }
+
+    [data-inbox-workspace][data-inbox-mobile-view='chat'] {
+        padding: 0 !important;
+    }
+
+    [data-inbox-workspace][data-inbox-mobile-view='chat'] [data-inbox-chat] {
+        border-radius: 0;
+    }
+
+    [data-inbox-workspace][data-inbox-mobile-view='chat'] [data-inbox-chat-header] {
+        padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
+    }
+
+    [data-inbox-filter-menu] {
+        max-height: min(70vh, 28rem);
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    [data-inbox-toolbar] {
+        gap: 0.5rem;
+    }
+}
+
 [data-drip-workspace][data-drip-maximized='true'] [data-drip-side-panel] {
     display: none !important;
 }

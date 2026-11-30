@@ -100,11 +100,11 @@
     : 'All filters';
 @endphp
 
-<div class="flex w-full min-w-0 flex-wrap items-center gap-2">
-  <div class="relative shrink-0" data-inbox-filter-dropdown>
+<div class="flex w-full min-w-0 flex-wrap items-center gap-2" data-inbox-toolbar>
+  <div class="relative z-50 shrink-0" data-inbox-filter-dropdown>
     <button
       type="button"
-      class="fd-btn inline-flex h-9 min-w-[148px] items-center justify-between gap-2 rounded-lg border border-border bg-elevated px-3 text-xs font-medium text-text-body transition hover:bg-surface"
+      class="fd-btn inline-flex h-9 min-w-0 items-center justify-between gap-2 rounded-lg border border-border bg-elevated px-2.5 text-xs font-medium text-text-body transition hover:bg-surface sm:min-w-[148px] sm:px-3"
       data-inbox-filter-toggle
       aria-expanded="false"
       aria-haspopup="true"
@@ -122,7 +122,7 @@
     </button>
 
     <div
-      class="absolute left-0 z-50 mt-1.5 hidden w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-border-light bg-elevated p-3 shadow-lg"
+      class="absolute left-0 z-[80] hidden w-[min(20rem,calc(100vw-1.5rem))] rounded-xl border border-border-light bg-elevated p-3 shadow-lg"
       data-inbox-filter-menu
       role="menu"
     >
@@ -220,7 +220,7 @@
       ])
     >{{ $unreadCountLabel }}</span>
     <span
-      class="border-l border-current/20 pl-1.5 text-[11px] font-normal opacity-70"
+      class="hidden border-l border-current/20 pl-1.5 text-[11px] font-normal opacity-70 sm:inline"
       data-inbox-unread-range
     >{{ $lookbackLabel }}</span>
   </a>
@@ -230,22 +230,25 @@
     data-inbox-mark-all-read
     data-mark-all-url="{{ route('inbox.api.mark-all-read') }}?{{ http_build_query($baseQuery) }}"
     class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-green-500 bg-transparent px-2.5 text-xs font-medium text-green-600 transition hover:bg-green-50"
+    title="Mark all read"
   >
     <x-icons.nav-icon name="refresh" class="size-3.5" />
-    Mark all read
+    <span class="hidden sm:inline">Mark all read</span>
   </button>
 
   <button
     type="button"
     data-open-modal="export-by-date"
     class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-border bg-elevated px-2.5 text-xs font-medium text-text-body transition hover:bg-surface"
+    title="Export by date"
   >
     <x-icons.nav-icon name="document-text" class="size-3.5" />
-    Export by date
+    <span class="hidden md:inline">Export by date</span>
   </button>
 
   <div class="fd-btn inline-flex h-9 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border bg-elevated px-2.5 text-xs font-medium text-text-body">
-    AI for all
+    <span class="hidden sm:inline">AI for all</span>
+    <span class="sm:hidden">AI</span>
     <x-ui.toggle-switch
       :active="$aiForAll"
       data-inbox-ai-toggle-all
@@ -261,17 +264,19 @@
     title="Browser notifications for new WhatsApp messages"
   >
     <x-icons.nav-icon name="bell" class="size-3.5" />
-    <span data-inbox-notify-label>Notifications</span>
+    <span class="hidden sm:inline" data-inbox-notify-label>Notifications</span>
   </button>
 
   @if ($showAddContact)
     <button
       type="button"
       data-open-modal="add-contact"
-      class="fd-btn ml-auto inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-green-500 px-3 text-sm font-medium text-primary-2 transition hover:opacity-90"
+      class="fd-btn ml-auto inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg bg-green-500 px-2.5 text-sm font-medium text-primary-2 transition hover:opacity-90 sm:px-3"
+      title="Add New Contact"
     >
       <x-icons.nav-icon name="add" class="size-5" />
-      Add New Contact
+      <span class="hidden sm:inline">Add New Contact</span>
+      <span class="sm:hidden">Add</span>
     </button>
   @endif
 </div>

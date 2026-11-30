@@ -52,8 +52,21 @@
     class="pointer-events-none absolute inset-0 size-full rounded-xl object-cover"
   >
 
-  <div class="relative flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 rounded-t-xl bg-green-500 p-2 xl:gap-x-2">
-    <a href="{{ route('inbox.index') }}" class="flex size-8 shrink-0 items-center justify-center" aria-label="Back">
+  <div
+    class="relative flex shrink-0 flex-wrap items-center gap-x-1.5 gap-y-2 rounded-t-xl bg-green-500 p-2 lg:rounded-t-xl xl:gap-x-2"
+    data-inbox-chat-header
+  >
+    <a
+      href="{{ route('inbox.index', array_filter([
+        'q' => request('q'),
+        'scope' => request('scope'),
+        'assignee' => request('assignee'),
+        'days' => request('days'),
+        'line' => request('line') ?: ($activeLine->uuid ?? null),
+      ], fn ($value) => $value !== null && $value !== '')) }}"
+      class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/10 transition hover:bg-white/20 lg:size-8 lg:bg-transparent lg:hover:bg-transparent"
+      aria-label="Back to conversations"
+    >
       <img src="{{ asset('images/inbox/arrow-square-left.svg') }}" alt="" class="size-8" width="32" height="32">
     </a>
     <div class="fd-btn-sm flex size-9 shrink-0 items-center justify-center rounded-full bg-green-50 text-sm text-green-500 xl:size-10 xl:text-base">
@@ -144,7 +157,7 @@
     <button
       type="button"
       data-inbox-maximize
-      class="flex shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/10 p-2 transition hover:bg-white/20"
+      class="hidden shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/10 p-2 transition hover:bg-white/20 lg:flex"
       aria-label="Maximize conversation"
       aria-pressed="false"
     >
@@ -405,7 +418,7 @@
     @endforeach
   </div>
 
-  <div class="relative z-20 flex shrink-0 flex-col gap-4 p-4">
+  <div class="relative z-20 flex shrink-0 flex-col gap-3 p-3 sm:gap-4 sm:p-4">
     <div
       data-inbox-window-banner
       class="hidden rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900"

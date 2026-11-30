@@ -18,7 +18,7 @@
     data-lookback-days="{{ (int) ($filters['lookback_days'] ?? config('inbox.default_lookback_days', 7)) }}"
     data-templates-url="{{ route('inbox.api.templates', array_filter(['line' => $activeLine?->uuid])) }}"
   >
-    <div class="flex shrink-0 flex-col gap-2 px-4 pb-1.5 pt-3">
+    <div class="relative z-40 flex shrink-0 flex-col gap-2 px-3 pb-1.5 pt-3 sm:px-4" data-inbox-header>
       <h1 class="fd-page-title text-xl">Inbox</h1>
       @include('inbox.partials.toolbar', [
         'filters' => $filters ?? [],
@@ -33,9 +33,13 @@
     </div>
 
     <div class="relative min-h-0 flex-1">
-      <div class="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-hidden bg-surface px-3 pb-3 lg:flex-row xl:gap-4 xl:px-4 xl:pb-4" data-inbox-workspace>
       <div
-        class="flex min-h-0 w-full shrink-0 flex-col gap-2.5 lg:w-[300px] xl:w-[360px] 2xl:w-[405px]"
+        class="flex h-full min-h-0 min-w-0 flex-col gap-3 overflow-hidden bg-surface px-3 pb-3 lg:flex-row xl:gap-4 xl:px-4 xl:pb-4"
+        data-inbox-workspace
+        data-inbox-mobile-view="list"
+      >
+      <div
+        class="flex min-h-0 w-full flex-1 flex-col gap-2.5 lg:w-[300px] lg:flex-none lg:shrink-0 xl:w-[360px] 2xl:w-[405px]"
         data-inbox-thread-panel
         data-threads-cursor="{{ $threadsCursor ?? '' }}"
         data-threads-has-more="{{ ! empty($threadsHasMore) ? '1' : '0' }}"
@@ -74,7 +78,7 @@
         </div>
       </div>
 
-      <div class="relative flex h-full min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl">
+      <div class="relative hidden h-full min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-xl lg:flex" data-inbox-chat-empty>
         <img
           src="{{ asset('images/inbox/chat-wallpaper.png') }}"
           alt=""

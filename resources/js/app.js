@@ -620,10 +620,17 @@ function initInboxMessageMenu() {
     const menu = document.getElementById('inbox-message-menu');
     if (!toggle || !menu) return;
 
+    // Keep the menu on body so overflow:hidden chat ancestors cannot clip it (esp. iOS/PWA).
+    if (menu.parentElement !== document.body) {
+        document.body.appendChild(menu);
+    }
+
     const positionMenu = () => {
         const rect = toggle.getBoundingClientRect();
         const menuWidth = menu.offsetWidth || 240;
+        const menuHeight = menu.offsetHeight || 320;
         const viewportPadding = 12;
+        const gap = 8;
         let left = rect.left;
 
         if (left + menuWidth > window.innerWidth - viewportPadding) {
@@ -632,8 +639,27 @@ function initInboxMessageMenu() {
 
         left = Math.max(viewportPadding, left);
 
+        const spaceAbove = rect.top - viewportPadding;
+        const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
+        const openAbove = spaceAbove >= Math.min(menuHeight, 220) + gap || spaceAbove > spaceBelow;
+        let top = openAbove
+            ? rect.top - menuHeight - gap
+            : rect.bottom + gap;
+
+        if (top < viewportPadding) {
+            top = viewportPadding;
+        }
+
+        if (top + menuHeight > window.innerHeight - viewportPadding) {
+            top = Math.max(viewportPadding, window.innerHeight - menuHeight - viewportPadding);
+        }
+
+        menu.style.position = 'fixed';
+        menu.style.zIndex = '220';
         menu.style.left = `${left}px`;
-        menu.style.top = `${Math.max(viewportPadding, rect.top - menu.offsetHeight - 8)}px`;
+        menu.style.top = `${top}px`;
+        menu.style.maxHeight = `${Math.min(menuHeight, window.innerHeight - viewportPadding * 2)}px`;
+        menu.style.overflowY = 'auto';
     };
 
     const closeMenu = () => {
@@ -644,10 +670,13 @@ function initInboxMessageMenu() {
     const openMenu = () => {
         menu.classList.remove('hidden');
         positionMenu();
+        // Re-measure after paint — first open can have offsetHeight 0 while still hidden-transitioning.
+        requestAnimationFrame(positionMenu);
         toggle.setAttribute('aria-expanded', 'true');
     };
 
     toggle.addEventListener('click', (event) => {
+        event.preventDefault();
         event.stopPropagation();
 
         if (menu.classList.contains('hidden')) {
@@ -5307,9 +5336,53 @@ function initInboxFilters() {
         return;
     }
 
+    const clearMenuPosition = () => {
+        menu.style.position = '';
+        menu.style.top = '';
+        menu.style.left = '';
+        menu.style.width = '';
+        menu.style.maxHeight = '';
+        menu.style.zIndex = '';
+        menu.style.overflowY = '';
+        menu.style.margin = '';
+    };
+
+    const positionFilterMenu = () => {
+        const rect = toggle.getBoundingClientRect();
+        const viewportPadding = 12;
+        const gap = 6;
+        const menuWidth = Math.min(320, window.innerWidth - viewportPadding * 2);
+        let left = rect.left;
+
+        if (left + menuWidth > window.innerWidth - viewportPadding) {
+            left = window.innerWidth - menuWidth - viewportPadding;
+        }
+
+        left = Math.max(viewportPadding, left);
+
+        const spaceBelow = window.innerHeight - rect.bottom - viewportPadding;
+        const maxHeight = Math.max(180, Math.min(spaceBelow - gap, window.innerHeight * 0.7));
+
+        // Fixed to the viewport so overflow:hidden workspace siblings cannot cover/clip it.
+        menu.style.position = 'fixed';
+        menu.style.zIndex = '120';
+        menu.style.margin = '0';
+        menu.style.width = `${menuWidth}px`;
+        menu.style.left = `${left}px`;
+        menu.style.top = `${rect.bottom + gap}px`;
+        menu.style.maxHeight = `${maxHeight}px`;
+        menu.style.overflowY = 'auto';
+    };
+
     const setOpen = (open) => {
         menu.classList.toggle('hidden', !open);
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+
+        if (open) {
+            positionFilterMenu();
+        } else {
+            clearMenuPosition();
+        }
     };
 
     toggle.addEventListener('click', (event) => {
@@ -5329,6 +5402,7 @@ function initInboxFilters() {
             dropdown.contains(target)
             || target.closest('.fd-select__menu')
             || target.closest('.fd-select')
+            || target.closest('[data-themed-select-menu]')
         ) {
             return;
         }
@@ -5339,6 +5413,12 @@ function initInboxFilters() {
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
             setOpen(false);
+        }
+    });
+
+    window.addEventListener('resize', () => {
+        if (!menu.classList.contains('hidden')) {
+            positionFilterMenu();
         }
     });
 }
