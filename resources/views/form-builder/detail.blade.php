@@ -13,16 +13,16 @@
         </p>
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-          <h3 class="text-xl font-bold leading-[1.5] text-text-primary">Submissions</h3>
+      <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div class="flex min-w-0 items-center gap-2">
+          <h3 class="text-lg font-bold leading-[1.5] text-text-primary sm:text-xl">Submissions</h3>
           <span class="rounded bg-elevated px-2 py-1 text-xs font-medium text-text-muted">
             {{ number_format($submissions->total()) }} total
           </span>
         </div>
-        <div class="flex items-center gap-3">
-          <form method="GET" action="{{ route('form-builder.statistics.detail', $form) }}" class="flex items-center gap-2">
-            <select name="status" onchange="this.form.submit()" class="flex min-w-[160px] items-center gap-2.5 rounded-lg bg-elevated p-3 text-sm">
+        <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:gap-3" data-action-bar>
+          <form method="GET" action="{{ route('form-builder.statistics.detail', $form) }}" class="min-w-0">
+            <select name="status" onchange="this.form.submit()" class="w-full min-w-0 rounded-lg bg-elevated p-3 text-sm sm:min-w-[160px]">
               <option value="">All Statuses</option>
               @foreach (['sent' => 'Sent', 'delivered' => 'Delivered', 'read' => 'Read', 'failed' => 'Failed', 'pending' => 'Pending'] as $value => $label)
                 <option value="{{ $value }}" @selected($currentStatus === $value)>
@@ -33,10 +33,10 @@
           </form>
           <a
             href="{{ route('form-builder.statistics.export', array_filter(['form' => $form, 'status' => $currentStatus ?: null])) }}"
-            class="fd-btn inline-flex shrink-0 items-center justify-center gap-3 rounded border border-solid border-green-500 bg-green-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-green-500 transition-colors hover:bg-green-100"
+            class="fd-btn inline-flex min-w-0 items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-green-500 transition-colors hover:bg-green-100 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
           >
-            <img src="{{ asset('images/automation/export-csv.svg') }}" alt="" class="size-4" width="16" height="16">
-            Export to CSV
+            <img src="{{ asset('images/automation/export-csv.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
+            <span class="truncate">Export CSV</span>
           </a>
         </div>
       </div>

@@ -12,7 +12,7 @@
       >
     </div>
     {{ $filters ?? '' }}
-    <div class="ml-auto flex flex-wrap items-center gap-2">
+    <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:w-auto" data-action-bar>
       {{ $actions ?? '' }}
     </div>
   </div>

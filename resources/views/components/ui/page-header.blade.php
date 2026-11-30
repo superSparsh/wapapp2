@@ -16,6 +16,6 @@
     @endif
   </div>
   @if (isset($actions))
-    <div class="flex flex-wrap items-center gap-3">{{ $actions }}</div>
+    <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:gap-3" data-action-bar>{{ $actions }}</div>
   @endif
 </div>

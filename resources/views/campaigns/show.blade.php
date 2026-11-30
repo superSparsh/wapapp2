@@ -109,25 +109,25 @@
         </div>
       </div>
 
-      <div class="flex flex-wrap gap-3">
-        <a href="{{ route('campaigns.statistics', $campaign) }}" class="fd-btn flex items-center justify-center gap-2 rounded bg-green-500 px-4 py-3 text-xs font-semibold text-primary-2 transition-opacity hover:opacity-90">
-          View Statistics
+      <div class="flex w-full min-w-0 flex-wrap gap-2 sm:gap-3" data-action-bar>
+        <a href="{{ route('campaigns.statistics', $campaign) }}" class="fd-btn flex items-center justify-center gap-2 rounded bg-green-500 px-3 py-2.5 text-xs font-semibold text-primary-2 transition-opacity hover:opacity-90 sm:px-4 sm:py-3">
+          <span class="truncate">View Statistics</span>
         </a>
         <a
           href="{{ route('campaigns.export-report', $campaign) }}"
-          class="fd-btn flex items-center justify-center gap-2 rounded border border-green-500 bg-elevated px-4 py-3 text-xs font-semibold text-green-500 transition-colors hover:bg-surface"
+          class="fd-btn flex items-center justify-center gap-2 rounded border border-green-500 bg-elevated px-3 py-2.5 text-xs font-semibold text-green-500 transition-colors hover:bg-surface sm:px-4 sm:py-3"
         >
-          <img src="{{ asset('images/campaigns/download-report.svg') }}" alt="" class="size-4" width="16" height="16">
-          Download Report
+          <img src="{{ asset('images/campaigns/download-report.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
+          <span class="truncate">Download Report</span>
         </a>
         <a
           href="{{ route('campaigns.statistics.export', $campaign) }}"
-          class="fd-btn flex items-center justify-center gap-2 rounded border border-green-500 bg-elevated px-4 py-3 text-xs font-semibold text-green-500 transition-colors hover:bg-surface"
+          class="fd-btn flex items-center justify-center gap-2 rounded border border-green-500 bg-elevated px-3 py-2.5 text-xs font-semibold text-green-500 transition-colors hover:bg-surface sm:px-4 sm:py-3"
         >
-          Export Recipients CSV
+          <span class="truncate">Export CSV</span>
         </a>
-        <button type="button" data-open-modal="create-delivered-list" class="fd-btn flex items-center justify-center rounded border border-green-500 bg-elevated px-4 py-3 text-xs font-semibold text-green-500 transition-colors hover:bg-surface">
-          Create list from delivered
+        <button type="button" data-open-modal="create-delivered-list" class="fd-btn flex items-center justify-center rounded border border-green-500 bg-elevated px-3 py-2.5 text-xs font-semibold text-green-500 transition-colors hover:bg-surface sm:px-4 sm:py-3">
+          <span class="truncate">Create delivered list</span>
         </button>
         @php
           $failedCount = (int) ($metrics['failed'] ?? $campaign->total_failed ?? 0);
@@ -136,26 +136,26 @@
         @if ($canResendFailed)
           <a
             href="{{ route('campaigns.statistics', ['bulkCampaign' => $campaign, 'modal' => 'resend-failed']) }}"
-            class="fd-btn flex items-center justify-center gap-2 rounded bg-green-500 px-4 py-3 text-xs font-semibold text-primary-2 transition-opacity hover:opacity-90"
+            class="fd-btn flex items-center justify-center gap-2 rounded bg-green-500 px-3 py-2.5 text-xs font-semibold text-primary-2 transition-opacity hover:opacity-90 sm:px-4 sm:py-3"
           >
-            Resend Failed
+            <span class="truncate">Resend Failed</span>
           </a>
           <form method="POST" action="{{ route('campaigns.resend-opt-in', $campaign) }}" data-confirm="Resend the opt-in template to all failed recipients of this campaign?" data-confirm-title="Resend opt-in" data-confirm-label="Send opt-in">
             @csrf
-            <button type="submit" class="fd-btn flex items-center justify-center rounded border border-green-500 bg-elevated px-4 py-3 text-xs font-semibold text-green-500 transition-colors hover:bg-surface">
-              Resend Opt-in
+            <button type="submit" class="fd-btn flex w-full items-center justify-center rounded border border-green-500 bg-elevated px-3 py-2.5 text-xs font-semibold text-green-500 transition-colors hover:bg-surface sm:px-4 sm:py-3">
+              <span class="truncate">Resend Opt-in</span>
             </button>
           </form>
         @endif
         @if ($campaign->canBeEdited())
-          <a href="{{ route('campaigns.edit', $campaign) }}" class="fd-btn flex items-center justify-center rounded border border-green-500 bg-elevated px-4 py-3 text-xs font-semibold text-green-500 transition-colors hover:bg-surface">
-            Edit Campaign
+          <a href="{{ route('campaigns.edit', $campaign) }}" class="fd-btn flex items-center justify-center rounded border border-green-500 bg-elevated px-3 py-2.5 text-xs font-semibold text-green-500 transition-colors hover:bg-surface sm:px-4 sm:py-3">
+            <span class="truncate">Edit Campaign</span>
           </a>
         @endif
         <form method="POST" action="{{ route('campaigns.destroy', $campaign) }}" data-confirm="Delete this campaign? This action cannot be undone." data-confirm-title="Delete campaign" data-confirm-label="Delete">
           @csrf
           @method('DELETE')
-          <button type="submit" class="fd-btn flex items-center justify-center rounded bg-[red] px-4 py-3" aria-label="Delete campaign">
+          <button type="submit" class="fd-btn flex w-full items-center justify-center rounded bg-[red] px-3 py-2.5 sm:px-4 sm:py-3" aria-label="Delete campaign">
             <img src="{{ asset('images/automation/trash-white.svg') }}" alt="" class="size-5" width="20" height="20">
           </button>
         </form>

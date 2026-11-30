@@ -12,28 +12,28 @@
             </p>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <h3 class="text-xl font-bold leading-[1.5] text-text-primary">Statistics</h3>
-            <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <h3 class="text-lg font-bold leading-[1.5] text-text-primary sm:text-xl">Statistics</h3>
+            <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto" data-action-bar>
               <a
                 href="{{ route('automation.drip.statistics', $campaign) }}"
-                class="fd-btn inline-flex items-center justify-center gap-3 rounded border border-border-light bg-elevated px-4 py-3 text-sm font-semibold text-green-500 transition-colors hover:bg-surface"
+                class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-border-light bg-elevated px-3 py-2.5 text-xs font-semibold text-green-500 transition-colors hover:bg-surface sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
               >
-                <img src="{{ asset('images/automation/refresh-2.svg') }}" alt="" class="size-4" width="16" height="16">
-                Refresh
+                <img src="{{ asset('images/automation/refresh-2.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
+                <span class="truncate">Refresh</span>
               </a>
               <a
                 href="{{ route('automation.drip.statistics.detail', $campaign) }}"
-                class="fd-btn inline-flex items-center justify-center gap-3 rounded border border-solid border-green-500 bg-green-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-green-500 transition-colors hover:bg-green-100"
+                class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-green-500 transition-colors hover:bg-green-100 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
               >
-                View History
+                <span class="truncate">View History</span>
               </a>
               <a
                 href="{{ route('automation.drip.statistics.export', $campaign) }}"
-                class="fd-btn inline-flex items-center justify-center gap-3 rounded border border-solid border-green-500 bg-green-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-green-500 transition-colors hover:bg-green-100"
+                class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-green-500 transition-colors hover:bg-green-100 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
               >
-                <img src="{{ asset('images/automation/export-csv.svg') }}" alt="" class="size-4" width="16" height="16">
-                Export to CSV
+                <img src="{{ asset('images/automation/export-csv.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
+                <span class="truncate">Export CSV</span>
               </a>
             </div>
           </div>

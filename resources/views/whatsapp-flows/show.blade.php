@@ -7,31 +7,33 @@
         </div>
         <div class="flex flex-wrap items-center justify-between gap-4">
           <h1 class="text-2xl font-bold leading-[1.5] text-text-primary">{{ $flow->name }}</h1>
-          <div class="flex flex-wrap items-center gap-3">
-            <a href="{{ route('whatsapp-flows.edit', $flow) }}" class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-green-500 transition-colors hover:bg-green-50">
-              <img src="{{ asset('images/automation/edit.svg') }}" alt="" class="size-4" width="16" height="16">
-              Edit Builder
+          <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:gap-3" data-action-bar>
+            <a href="{{ route('whatsapp-flows.edit', $flow) }}" class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-green-500 transition-colors hover:bg-green-50 sm:px-4 sm:py-3 sm:text-sm">
+              <img src="{{ asset('images/automation/edit.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
+              <span class="truncate">Edit Builder</span>
             </a>
             @if (! $flow->isActive())
               <form action="{{ route('whatsapp-flows.publish', $flow) }}" method="POST" class="inline">
                 @csrf
-                <button type="submit" class="fd-btn inline-flex items-center justify-center gap-2 rounded bg-green-500 px-4 py-3 text-sm font-semibold leading-[1.5] text-white transition-opacity hover:opacity-90">
-                  <img src="{{ asset('images/automation/send-flow.svg') }}" alt="" class="size-4" width="16" height="16">
-                  Publish
+                <button type="submit" class="fd-btn inline-flex w-full items-center justify-center gap-2 rounded bg-green-500 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-white transition-opacity hover:opacity-90 sm:px-4 sm:py-3 sm:text-sm">
+                  <img src="{{ asset('images/automation/send-flow.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
+                  <span class="truncate">Publish</span>
                 </button>
               </form>
             @else
               <button
                 type="button"
-                class="preview-flow-btn fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-green-500"
+                class="preview-flow-btn fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-green-500 sm:px-4 sm:py-3 sm:text-sm"
                 data-preview-url="{{ route('whatsapp-flows.preview', $flow) }}"
               >
-                Open Flow Preview
+                <span class="truncate">Open Preview</span>
               </button>
               <form action="{{ route('whatsapp-flows.archive', $flow) }}" method="POST" class="inline">
                 @csrf
                 @method('PATCH')
-                <button type="submit" class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-red-400 bg-red-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-red-500 transition-colors hover:bg-red-100">Archive</button>
+                <button type="submit" class="fd-btn inline-flex w-full items-center justify-center gap-2 rounded border border-solid border-red-400 bg-red-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-red-500 transition-colors hover:bg-red-100 sm:px-4 sm:py-3 sm:text-sm">
+                  <span class="truncate">Archive</span>
+                </button>
               </form>
             @endif
           </div>

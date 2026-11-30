@@ -12,22 +12,22 @@
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:gap-3" data-action-bar>
           <a
             href="{{ route('chatbot.edit', $flow) }}"
-            class="inline-flex items-center justify-center gap-2 rounded-lg bg-green-500 px-4 py-3 text-sm font-semibold leading-[1.5] text-primary-2 transition-opacity hover:opacity-90"
+            class="fd-btn inline-flex items-center justify-center gap-2 rounded-lg bg-green-500 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-primary-2 transition-opacity hover:opacity-90 sm:px-4 sm:py-3 sm:text-sm"
           >
-            <img src="{{ asset('images/automation/edit.svg') }}" alt="" class="size-4" width="16" height="16">
-            Open Builder
+            <img src="{{ asset('images/automation/edit.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
+            <span class="truncate">Open Builder</span>
           </a>
           <form action="{{ route('chatbot.toggle', $flow) }}" method="POST">
             @csrf
             @method('PATCH')
             <button
               type="submit"
-              class="inline-flex items-center justify-center gap-2 rounded-lg border border-solid border-green-500 bg-green-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-green-500 transition-colors hover:bg-green-50"
+              class="fd-btn inline-flex w-full items-center justify-center gap-2 rounded-lg border border-solid border-green-500 bg-green-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-green-500 transition-colors hover:bg-green-50 sm:px-4 sm:py-3 sm:text-sm"
             >
-              {{ $flow->isActive() ? 'Deactivate' : 'Activate' }}
+              <span class="truncate">{{ $flow->isActive() ? 'Deactivate' : 'Activate' }}</span>
             </button>
           </form>
         </div>

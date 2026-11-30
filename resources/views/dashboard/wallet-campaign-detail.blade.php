@@ -25,17 +25,17 @@
             <span>· {{ $lineLabel }}</span>
           @endif
         </div>
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="rounded-lg border border-border bg-elevated px-4 py-2.5 text-sm">
+        <div class="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:gap-3" data-action-bar>
+          <div class="min-w-0 rounded-lg border border-border bg-elevated px-3 py-2.5 text-xs sm:px-4 sm:text-sm">
             <span class="text-text-muted">Total debit</span>
             <span class="ml-2 font-semibold text-red-600">-₹ {{ number_format((float) $totalAmount, 2) }}</span>
           </div>
           <a
             href="{{ route('dashboard.wallet.campaign.export', $campaign) }}"
-            class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-green-500 bg-elevated px-4 py-3 text-sm font-semibold text-green-500 hover:bg-surface"
+            class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-green-500 bg-elevated px-3 py-2.5 text-xs font-semibold text-green-500 hover:bg-surface sm:px-4 sm:py-3 sm:text-sm"
           >
-            <img src="{{ asset('images/automation/export-csv.svg') }}" alt="" class="size-4" width="16" height="16">
-            Export CSV
+            <img src="{{ asset('images/automation/export-csv.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
+            <span class="truncate">Export CSV</span>
           </a>
         </div>
       </div>

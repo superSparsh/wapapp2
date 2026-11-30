@@ -73,58 +73,58 @@
           </p>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 shrink-0 xl:justify-end">
+        <div class="flex w-full min-w-0 shrink-0 flex-wrap items-center gap-2 sm:gap-3 xl:w-auto xl:justify-end" data-action-bar>
           <button
             type="button"
             data-action="maximize"
             aria-pressed="false"
-            class="fd-btn inline-flex items-center justify-center gap-3 rounded border border-solid border-green-500 bg-green-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-green-500 transition-colors hover:bg-green-50"
+            class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-green-500 transition-colors hover:bg-green-50 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
             title="Toggle fullscreen"
           >
-            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
-            <span id="maximize-label" data-maximize-label>Maximize</span>
+            <svg class="size-4 shrink-0 sm:size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+            <span id="maximize-label" data-maximize-label class="truncate">Maximize</span>
           </button>
           <button
             type="button"
             data-action="preview-flow"
-            class="fd-btn inline-flex items-center justify-center gap-3 rounded border border-solid border-green-500 bg-green-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-green-500 transition-colors hover:bg-green-50"
+            class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-green-500 transition-colors hover:bg-green-50 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
             title="Toggle preview"
           >
-            <img src="{{ asset('images/automation/eye.svg') }}" alt="" class="size-5" width="20" height="20">
-            Preview
+            <img src="{{ asset('images/automation/eye.svg') }}" alt="" class="size-4 shrink-0 sm:size-5" width="20" height="20">
+            <span class="truncate">Preview</span>
           </button>
           <button
             type="button"
             data-action="save-flow"
-            class="fd-btn inline-flex items-center justify-center gap-3 rounded border border-solid border-green-500 bg-green-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-green-500 transition-colors hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-50"
+            class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-green-500 transition-colors hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-50 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
             title="Save draft to WhatsApp (does not publish)"
           >
-            <img src="{{ asset('images/automation/ram-save.svg') }}" alt="" class="size-5" width="20" height="20">
-            <span data-save-flow-label>Save Draft</span>
+            <img src="{{ asset('images/automation/ram-save.svg') }}" alt="" class="size-4 shrink-0 sm:size-5" width="20" height="20">
+            <span data-save-flow-label class="truncate">Save Draft</span>
           </button>
           <button
             type="button"
             data-action="export-flow"
-            class="fd-btn inline-flex items-center justify-center gap-3 rounded border border-solid border-green-500 bg-green-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-green-500 transition-colors hover:bg-green-50"
+            class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-green-500 transition-colors hover:bg-green-50 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
           >
-            <img src="{{ asset('images/automation/export-flow.svg') }}" alt="" class="size-5" width="20" height="20">
-            Export
+            <img src="{{ asset('images/automation/export-flow.svg') }}" alt="" class="size-4 shrink-0 sm:size-5" width="20" height="20">
+            <span class="truncate">Export</span>
           </button>
           <button
             type="button"
             data-action="import-flow"
-            class="fd-btn inline-flex items-center justify-center gap-3 rounded border border-solid border-green-500 bg-green-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-green-500 transition-colors hover:bg-green-50"
+            class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-green-500 bg-green-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-green-500 transition-colors hover:bg-green-50 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm"
           >
-            <img src="{{ asset('images/automation/import-flow.svg') }}" alt="" class="size-5" width="20" height="20">
-            Import
+            <img src="{{ asset('images/automation/import-flow.svg') }}" alt="" class="size-4 shrink-0 sm:size-5" width="20" height="20">
+            <span class="truncate">Import</span>
           </button>
           <button
             type="button"
             data-action="delete-flow"
-            class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-red-400 bg-red-50 px-4 py-3 text-sm font-semibold leading-[1.5] text-red-500 transition-colors hover:bg-red-100"
+            class="fd-btn inline-flex items-center justify-center gap-2 rounded border border-solid border-red-400 bg-red-50 px-3 py-2.5 text-xs font-semibold leading-[1.3] text-red-500 transition-colors hover:bg-red-100 sm:px-4 sm:py-3 sm:text-sm"
           >
-            <img src="{{ asset('images/automation/trash.svg') }}" alt="" class="size-4" width="16" height="16">
-            Delete
+            <img src="{{ asset('images/automation/trash.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
+            <span class="truncate">Delete</span>
           </button>
           @if (! $flow->isActive())
             <form action="{{ route('whatsapp-flows.publish', $flow) }}" method="POST" class="inline" id="publish-flow-form">
@@ -134,10 +134,10 @@
                 id="publish-flow-btn"
                 data-action="publish-flow"
                 title="Saves draft first, then publishes to WhatsApp"
-                class="fd-btn inline-flex items-center justify-center gap-2 rounded bg-[#0356fb] px-4 py-3 text-sm font-semibold leading-[1.5] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                class="fd-btn inline-flex w-full items-center justify-center gap-2 rounded bg-[#0356fb] px-3 py-2.5 text-xs font-semibold leading-[1.3] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 sm:px-4 sm:py-3 sm:text-sm"
               >
-                <img src="{{ asset('images/automation/send-flow.svg') }}" alt="" class="size-5" width="20" height="20">
-                <span data-publish-flow-label>Publish Flow</span>
+                <img src="{{ asset('images/automation/send-flow.svg') }}" alt="" class="size-4 shrink-0 sm:size-5" width="20" height="20">
+                <span data-publish-flow-label class="truncate">Publish Flow</span>
               </button>
             </form>
           @endif
