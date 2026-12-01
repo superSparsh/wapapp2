@@ -559,7 +559,7 @@ class InboundMessageHandler
         $metadata = [];
         $caption = '';
 
-        $mediaTypes = ['IMAGE', 'VIDEO', 'AUDIO', 'DOCUMENT', 'STICKER'];
+        $mediaTypes = ['IMAGE', 'VIDEO', 'AUDIO', 'VOICE', 'PTT', 'DOCUMENT', 'STICKER'];
         $locationTypes = ['LOCATION'];
         $contactTypes = ['CONTACT', 'CONTACTS'];
 
@@ -595,9 +595,11 @@ class InboundMessageHandler
 
             $fileType = $this->firstNonEmptyString(
                 $decoded['fileType'] ?? null,
+                $decoded['mimeType'] ?? null,
                 $decoded['mime_type'] ?? null,
                 $decoded['file_type'] ?? null,
-                is_array($decoded['document'] ?? null) ? ($decoded['document']['mime_type'] ?? null) : null,
+                is_array($decoded['audio'] ?? null) ? ($decoded['audio']['mime_type'] ?? $decoded['audio']['mimeType'] ?? null) : null,
+                is_array($decoded['document'] ?? null) ? ($decoded['document']['mime_type'] ?? $decoded['document']['mimeType'] ?? null) : null,
             );
             if ($fileType !== null) {
                 $metadata['file_type'] = $fileType;
@@ -762,11 +764,25 @@ class InboundMessageHandler
 
     private function persistInboundMedia(Message $message): void
     {
-        $metadata = is_array($message->metadata) ? $message->metadata : [];
-        $remoteUrl = trim((string) ($metadata['media_url'] ?? ''));
-        if ($remoteUrl === '' || preg_match('#^https?://#i', $remoteUrl) !== 1) {
+        if (! in_array($message->message_type, [
+            MessageType::Image,
+            MessageType::Video,
+            MessageType::Audio,
+            MessageType::Document,
+            MessageType::Sticker,
+        ], true)) {
             return;
         }
+
+        $queueRetry = function () use ($message): void {
+            $tenantId = trim((string) (tenant('id') ?? ''));
+            if ($tenantId === '') {
+                return;
+            }
+
+            \App\Domains\Inbox\Jobs\StoreInboundMediaJob::dispatch($tenantId, (int) $message->id)
+                ->afterCommit();
+        };
 
         try {
             app(\App\Domains\Inbox\Services\InboxMediaService::class)
@@ -776,14 +792,17 @@ class InboundMessageHandler
                 'message_id' => $message->id,
                 'error' => $e->getMessage(),
             ]);
+            $queueRetry();
 
-            $tenantId = trim((string) (tenant('id') ?? ''));
-            if ($tenantId === '') {
-                return;
-            }
+            return;
+        }
 
-            \App\Domains\Inbox\Jobs\StoreInboundMediaJob::dispatch($tenantId, (int) $message->id)
-                ->afterCommit();
+        // Ensure lifetime local copy — if sync did not land media_path, retry async.
+        $message->refresh();
+        $metadata = is_array($message->metadata) ? $message->metadata : [];
+        $localPath = trim((string) ($metadata['media_path'] ?? ''));
+        if ($localPath === '') {
+            $queueRetry();
         }
     }
 
@@ -846,7 +865,7 @@ class InboundMessageHandler
         return match (strtoupper($type)) {
             'IMAGE' => MessageType::Image,
             'VIDEO' => MessageType::Video,
-            'AUDIO' => MessageType::Audio,
+            'AUDIO', 'VOICE', 'PTT' => MessageType::Audio,
             'DOCUMENT' => MessageType::Document,
             'INTERACTIVE', 'REPLY' => MessageType::Interactive,
             'LOCATION' => MessageType::Location,

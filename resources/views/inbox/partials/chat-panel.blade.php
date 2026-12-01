@@ -240,15 +240,19 @@
             @if ($body !== '')
               <div>{{ $body }}</div>
             @endif
-          @elseif ($messageType === 'audio' && $mediaUrl)
+          @elseif ($messageType === 'audio')
             <div class="flex w-full min-w-[220px] flex-col gap-1">
-              <audio controls preload="metadata" class="w-full" data-inbox-audio>
-                <source src="{{ $mediaUrl }}" type="audio/ogg">
-                <source src="{{ $mediaUrl }}" type="audio/mpeg">
-              </audio>
-              <a href="{{ $mediaUrl }}" target="_blank" rel="noopener" download class="text-[11px] font-medium text-green-700 underline">
-                {{ $fileName ?: 'Download voice message' }}
-              </a>
+              @if ($mediaUrl)
+                <audio controls preload="metadata" class="w-full" data-inbox-audio>
+                  <source src="{{ $mediaUrl }}" type="audio/ogg">
+                  <source src="{{ $mediaUrl }}" type="audio/mpeg">
+                </audio>
+                <a href="{{ $mediaUrl }}" target="_blank" rel="noopener" download class="text-[11px] font-medium text-green-700 underline">
+                  {{ $fileName ?: 'Download voice message' }}
+                </a>
+              @else
+                <div class="text-sm text-gray-600">Voice message (saving locally…)</div>
+              @endif
             </div>
           @elseif ($messageType === 'document' && $mediaUrl)
             <a href="{{ $mediaUrl }}" target="_blank" rel="noopener" class="font-semibold text-green-700 underline">

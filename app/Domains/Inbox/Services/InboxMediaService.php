@@ -201,7 +201,7 @@ class InboxMediaService
      * Stream inbox media with a real MIME type + byte ranges.
      * WhatsApp voice notes are usually .ogg/opus; wrong MIME (octet-stream)
      * or missing Accept-Ranges makes browser <audio> refuse to play.
-     *
+     */
     public function stream(string $path): SymfonyResponse
     {
         $path = $this->normalizePath($path);

@@ -212,6 +212,36 @@ class InboundInteractiveReplyParseTest extends TestCase
         $this->assertSame('https://cdn.example.com/photo.jpg', $result['metadata']['media_url']);
     }
 
+    public function test_audio_message_extracts_alibaba_url_filename_and_mimetype(): void
+    {
+        $result = $this->parse([
+            'Type' => 'AUDIO',
+            'Message' => json_encode([
+                'url' => 'https://cdn.example.com/voice.ogg',
+                'filename' => 'voice.ogg',
+                'mimeType' => 'audio/ogg; codecs=opus',
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->assertSame('https://cdn.example.com/voice.ogg', $result['metadata']['media_url']);
+        $this->assertSame('voice.ogg', $result['metadata']['file_name']);
+        $this->assertSame('audio/ogg; codecs=opus', $result['metadata']['file_type']);
+    }
+
+    public function test_voice_type_maps_media_url_like_audio(): void
+    {
+        $result = $this->parse([
+            'Type' => 'VOICE',
+            'Message' => json_encode([
+                'url' => 'https://cdn.example.com/ptt.ogg',
+                'mimeType' => 'audio/ogg',
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->assertSame('https://cdn.example.com/ptt.ogg', $result['metadata']['media_url']);
+        $this->assertSame('audio/ogg', $result['metadata']['file_type']);
+    }
+
     public function test_document_message_extracts_link_and_filename(): void
     {
         $result = $this->parse([

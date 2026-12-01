@@ -4,13 +4,17 @@ declare(strict_types=1);
 
 namespace App\Domains\MobileApi\Support;
 
+use App\Domains\Inbox\Jobs\StoreInboundMediaJob;
 use App\Domains\Inbox\Services\InboxMediaService;
 use App\Domains\Inbox\Support\InboxInteractivePreview;
 use App\Domains\Inbox\Support\InboxPresenter;
+use App\Enums\MessageDirection;
+use App\Enums\MessageType;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\WhatsappLine;
 use App\Support\PhoneNormalizer;
+use Illuminate\Support\Facades\Log;
 
 final class MobileInboxPresenter
 {
@@ -85,32 +89,44 @@ final class MobileInboxPresenter
         $body = (string) ($message->body ?? '');
         $createdAt = $message->created_at?->toIso8601String();
         $metadata = is_array($message->metadata) ? $message->metadata : [];
-        $mediaUrl = InboxPresenter::displayMediaUrl($metadata);
         $fileName = isset($metadata['file_name']) ? (string) $metadata['file_name'] : null;
         $fileSize = isset($metadata['file_size']) ? (int) $metadata['file_size'] : null;
         $mime = isset($metadata['mime'])
             ? (string) $metadata['mime']
             : (isset($metadata['mime_type']) ? (string) $metadata['mime_type'] : null);
 
-        // Backfill older inbound media from raw webhook payload (web parity).
-        if (($mediaUrl === null || $mediaUrl === '') && is_array($metadata['raw_message'] ?? null)) {
+        // Backfill older inbound media from raw webhook payload, then store a lifetime local copy.
+        if (is_array($metadata['raw_message'] ?? null)) {
             $raw = $metadata['raw_message'];
-            foreach (['link', 'url', 'media_url'] as $key) {
-                if (isset($raw[$key]) && is_string($raw[$key]) && trim($raw[$key]) !== '') {
-                    $mediaUrl = trim($raw[$key]);
-                    break;
+            $hasRemote = trim((string) ($metadata['media_url'] ?? $metadata['media_url_remote'] ?? '')) !== '';
+            if (! $hasRemote) {
+                foreach (['link', 'url', 'media_url'] as $key) {
+                    if (isset($raw[$key]) && is_string($raw[$key]) && trim($raw[$key]) !== '') {
+                        $metadata['media_url'] = trim($raw[$key]);
+                        break;
+                    }
                 }
             }
             if ($fileName === null || $fileName === '') {
                 foreach (['fileName', 'filename', 'file_name'] as $key) {
                     if (isset($raw[$key]) && is_string($raw[$key]) && trim($raw[$key]) !== '') {
                         $fileName = trim($raw[$key]);
+                        $metadata['file_name'] = $fileName;
                         break;
                     }
                 }
             }
         }
 
+        if (self::ensureInboundMediaStoredLocally($message, $metadata)) {
+            $message->refresh();
+            $metadata = is_array($message->metadata) ? $message->metadata : $metadata;
+            if ($fileName === null || $fileName === '') {
+                $fileName = isset($metadata['file_name']) ? (string) $metadata['file_name'] : null;
+            }
+        }
+
+        $mediaUrl = InboxPresenter::displayMediaUrl($metadata);
         $mediaUrl = self::toMobileMediaUrl($mediaUrl, $metadata);
 
         $interactive = isset($metadata['interactive']) && is_array($metadata['interactive'])
@@ -205,7 +221,68 @@ final class MobileInboxPresenter
             return url('/api/v1/mobile/inbox/media/'.ltrim($raw, '/'));
         }
 
+        // Never hand expiring CDN/OSS URLs to the app — require a local lifetime copy.
+        if (preg_match('#^https?://#i', $raw) === 1) {
+            return null;
+        }
+
         return $raw;
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    private static function ensureInboundMediaStoredLocally(Message $message, array &$metadata): bool
+    {
+        if ($message->direction !== MessageDirection::Inbound) {
+            return false;
+        }
+
+        if (! in_array($message->message_type, [
+            MessageType::Image,
+            MessageType::Video,
+            MessageType::Audio,
+            MessageType::Document,
+            MessageType::Sticker,
+        ], true)) {
+            return false;
+        }
+
+        $mediaService = app(InboxMediaService::class);
+        $path = trim((string) ($metadata['media_path'] ?? ''));
+        if ($path !== '' && $mediaService->isInboxMediaPath($path)) {
+            try {
+                $disk = \Illuminate\Support\Facades\Storage::disk((string) config('whatsapp.media.disk', 'public'));
+                if ($disk->exists($path)) {
+                    return false;
+                }
+            } catch (\Throwable) {
+                // Fall through and re-download.
+            }
+        }
+
+        $original = is_array($message->metadata) ? $message->metadata : [];
+        $merged = array_merge($original, $metadata);
+        if ($merged !== $original) {
+            $message->forceFill(['metadata' => $merged])->save();
+            $metadata = $merged;
+        }
+
+        try {
+            return $mediaService->persistInboundMessageMedia($message);
+        } catch (\Throwable $e) {
+            Log::warning('Mobile inbox local media store failed; queueing retry', [
+                'message_id' => $message->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            $tenantId = trim((string) (tenant('id') ?? ''));
+            if ($tenantId !== '') {
+                StoreInboundMediaJob::dispatch($tenantId, (int) $message->id);
+            }
+
+            return false;
+        }
     }
 
     /**

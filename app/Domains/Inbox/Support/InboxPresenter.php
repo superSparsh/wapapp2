@@ -157,9 +157,16 @@ final class InboxPresenter
             }
 
             $resolved = $mediaService->displayUrl($value, null);
-            if ($resolved !== null && $resolved !== '') {
-                return $resolved;
+            if ($resolved === null || $resolved === '') {
+                continue;
             }
+
+            // Lifetime playback must use our auth-gated stream — bare CDN/OSS URLs expire / CORS-break <audio>.
+            if (preg_match('#^https?://#i', $resolved) === 1 && ! str_contains($resolved, '/inbox/media/')) {
+                continue;
+            }
+
+            return $resolved;
         }
 
         return null;
