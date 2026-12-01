@@ -52,6 +52,10 @@
   </form>
 
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-elevated shadow-[0px_4px_6px_rgba(0,0,0,0.04)]" data-inbox-thread-card>
+    <div
+      class="hidden shrink-0 border-b border-divider px-3 py-1.5 text-[11px] text-text-body/60"
+      data-inbox-threads-count
+    ></div>
     <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y" data-inbox-thread-list>
       @forelse ($threads as $thread)
         <a

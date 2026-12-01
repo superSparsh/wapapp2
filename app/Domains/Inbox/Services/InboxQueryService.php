@@ -37,11 +37,17 @@ class InboxQueryService
         ?string $scope = null,
         ?array $assigneeFilter = null,
     ): array {
-        $limit = max(1, min(50, $limit ?? (int) config('inbox.threads_per_page', 25)));
+        // Campaign dumps can be thousands of threads; keep pages modest but allow 100.
+        $limit = max(1, min(100, $limit ?? (int) config('inbox.threads_per_page', 50)));
         $lookbackDays = $this->normalizeLookbackDays($lookbackDays);
         $since = now()->subDays($lookbackDays);
 
-        $query = $this->baseThreadQuery($line, $since, $search, $unreadOnly, $scope, $assigneeFilter)
+        $baseQuery = $this->baseThreadQuery($line, $since, $search, $unreadOnly, $scope, $assigneeFilter);
+
+        // Total for the active filters (no cursor) so the UI can show "50 of 3921".
+        $total = (clone $baseQuery)->count();
+
+        $query = $baseQuery
             ->with(['latestMessage' => fn ($query) => $query->select(
                 'messages.id',
                 'messages.conversation_id',
@@ -105,6 +111,7 @@ class InboxQueryService
             'items' => $items,
             'next_cursor' => $nextCursor,
             'has_more' => $hasMore,
+            'total' => $total,
         ];
     }
 

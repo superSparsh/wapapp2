@@ -64,6 +64,6 @@ class InboxServiceAdapterTest extends TestCase
         $this->actingAsTenantUser()
             ->getJson(route('inbox.api.threads'))
             ->assertOk()
-            ->assertJsonStructure(['items', 'next_cursor', 'has_more', 'unread_total']);
+            ->assertJsonStructure(['items', 'next_cursor', 'has_more', 'unread_total', 'total']);
     }
 }

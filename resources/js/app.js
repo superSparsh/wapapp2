@@ -2390,7 +2390,39 @@ function initInboxRealtime() {
     let threadsAppended = false;
     let loadingMoreThreads = false;
     let autoFillPasses = 0;
-    const MAX_AUTO_FILL_PASSES = 10;
+    let threadsTotal = null;
+    // Initial fill only needs a scrollbar. Scroll/click can keep paging through big campaigns.
+    const MAX_AUTO_FILL_PASSES = 8;
+    const MAX_SCROLL_FILL_PASSES = 80;
+
+    const visibleThreadCount = (list) =>
+        list ? list.querySelectorAll('[data-thread-uuid]').length : 0;
+
+    const syncThreadsCountLabel = (list = document.querySelector('[data-inbox-thread-list]')) => {
+        const label = document.querySelector('[data-inbox-threads-count]');
+        if (!label) {
+            return;
+        }
+
+        const shown = visibleThreadCount(list);
+        if (shown <= 0) {
+            label.textContent = '';
+            label.classList.add('hidden');
+            return;
+        }
+
+        const state = getThreadsCursorState();
+        if (typeof threadsTotal === 'number' && threadsTotal > 0) {
+            label.textContent = state.hasMore
+                ? `Showing ${shown} of ${threadsTotal} chats`
+                : `Showing ${threadsTotal} chats`;
+        } else {
+            label.textContent = state.hasMore
+                ? `Showing ${shown} chats — scroll or load more`
+                : `Showing ${shown} chats`;
+        }
+        label.classList.remove('hidden');
+    };
 
     const syncThreadsLoadMoreButton = (list = document.querySelector('[data-inbox-thread-list]')) => {
         if (!list) {
@@ -2402,6 +2434,7 @@ function initInboxRealtime() {
 
         if (!state.hasMore || !state.cursor) {
             button?.remove();
+            syncThreadsCountLabel(list);
             return;
         }
 
@@ -2413,7 +2446,7 @@ function initInboxRealtime() {
                 'fd-btn mx-3 mb-3 mt-1 flex w-[calc(100%-1.5rem)] shrink-0 items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-text-body transition hover:bg-elevated disabled:opacity-60';
             button.addEventListener('click', () => {
                 autoFillPasses = 0;
-                loadMoreThreads({ allowAutoFill: true });
+                loadMoreThreads({ allowAutoFill: true, maxPasses: MAX_SCROLL_FILL_PASSES });
             });
             list.appendChild(button);
         } else {
@@ -2421,7 +2454,16 @@ function initInboxRealtime() {
         }
 
         button.disabled = loadingMoreThreads;
-        button.textContent = loadingMoreThreads ? 'Loading more chats…' : 'Load more chats';
+        const remaining =
+            typeof threadsTotal === 'number'
+                ? Math.max(0, threadsTotal - visibleThreadCount(list))
+                : null;
+        button.textContent = loadingMoreThreads
+            ? 'Loading more chats…'
+            : remaining && remaining > 0
+              ? `Load more chats (${remaining} left)`
+              : 'Load more chats';
+        syncThreadsCountLabel(list);
     };
 
     const listNeedsMoreThreads = (list) => {
@@ -2441,20 +2483,38 @@ function initInboxRealtime() {
         return !canScroll || remaining < 140;
     };
 
-    const fillThreadsIfNeeded = async () => {
+    const fillThreadsIfNeeded = async (maxPasses = MAX_AUTO_FILL_PASSES) => {
         const list = document.querySelector('[data-inbox-thread-list]');
         if (!listNeedsMoreThreads(list) || loadingMoreThreads) {
             syncThreadsLoadMoreButton(list);
             return;
         }
 
-        if (autoFillPasses >= MAX_AUTO_FILL_PASSES) {
+        if (autoFillPasses >= maxPasses) {
             syncThreadsLoadMoreButton(list);
             return;
         }
 
         autoFillPasses += 1;
-        await loadMoreThreads({ allowAutoFill: true });
+        await loadMoreThreads({ allowAutoFill: true, maxPasses });
+    };
+
+    const upsertFirstPageThreads = (list, threads) => {
+        const selectedUuid = inboxSelectedConversationUuid();
+        [...threads].reverse().forEach((thread) => {
+            if (!thread?.uuid) {
+                return;
+            }
+
+            const existing = list.querySelector(`[data-thread-uuid="${thread.uuid}"]`);
+            if (existing) {
+                upsertThreadRow(thread, { bump: false });
+            } else if (threadHasIdentity(thread)) {
+                list.insertAdjacentHTML('afterbegin', buildThreadRowHtml(thread, selectedUuid));
+                rememberThreadUnread(thread, { notify: true });
+                maybeRefreshOpenChat(thread);
+            }
+        });
     };
 
     const refreshThreadList = async () => {
@@ -2487,6 +2547,10 @@ function initInboxRealtime() {
                 return;
             }
 
+            if (typeof data.total === 'number') {
+                threadsTotal = data.total;
+            }
+
             const applyUnreadTotal = () => {
                 if (typeof data.unread_total === 'number') {
                     setInboxNavBadge(data.unread_total);
@@ -2495,24 +2559,12 @@ function initInboxRealtime() {
                 }
             };
 
-            if (threadsAppended) {
-                // User already loaded older pages - update in place only.
-                // Do not prepend known rows (that caused the selected chat to jump).
-                const selectedUuid = inboxSelectedConversationUuid();
-                [...threads].reverse().forEach((thread) => {
-                    if (!thread?.uuid) {
-                        return;
-                    }
+            const alreadyLoadedMore = threadsAppended || visibleThreadCount(list) > threads.length;
 
-                    const existing = list.querySelector(`[data-thread-uuid="${thread.uuid}"]`);
-                    if (existing) {
-                        upsertThreadRow(thread, { bump: false });
-                    } else if (threadHasIdentity(thread)) {
-                        list.insertAdjacentHTML('afterbegin', buildThreadRowHtml(thread, selectedUuid));
-                        rememberThreadUnread(thread, { notify: true });
-                        maybeRefreshOpenChat(thread);
-                    }
-                });
+            if (alreadyLoadedMore) {
+                // Keep paginated rows. Poll must never wipe a long campaign list back to page 1.
+                threadsAppended = true;
+                upsertFirstPageThreads(list, threads);
                 applyUnreadTotal();
                 syncThreadsLoadMoreButton(list);
                 return;
@@ -2562,13 +2614,16 @@ function initInboxRealtime() {
             list.scrollTop = prevScroll;
             applyUnreadTotal();
             syncThreadsLoadMoreButton(list);
-            await fillThreadsIfNeeded();
+            await fillThreadsIfNeeded(MAX_AUTO_FILL_PASSES);
         } catch {
             // Ignore transient poll errors.
         }
     };
 
-    const loadMoreThreads = async ({ allowAutoFill = false } = {}) => {
+    const loadMoreThreads = async ({
+        allowAutoFill = false,
+        maxPasses = MAX_AUTO_FILL_PASSES,
+    } = {}) => {
         const state = getThreadsCursorState();
         if (!state.hasMore || !state.cursor || loadingMoreThreads) {
             syncThreadsLoadMoreButton();
@@ -2595,6 +2650,10 @@ function initInboxRealtime() {
             const list = document.querySelector('[data-inbox-thread-list]');
             if (!list) {
                 return;
+            }
+
+            if (typeof data.total === 'number') {
+                threadsTotal = data.total;
             }
 
             const selectedUuid = inboxSelectedConversationUuid();
@@ -2628,7 +2687,7 @@ function initInboxRealtime() {
             syncThreadsLoadMoreButton();
 
             if (allowAutoFill) {
-                await fillThreadsIfNeeded();
+                await fillThreadsIfNeeded(maxPasses);
             }
         }
     };
@@ -2642,19 +2701,25 @@ function initInboxRealtime() {
         const remaining = threadList.scrollHeight - threadList.scrollTop - threadList.clientHeight;
         if (remaining < 140) {
             autoFillPasses = 0;
-            loadMoreThreads({ allowAutoFill: true });
+            loadMoreThreads({ allowAutoFill: true, maxPasses: MAX_SCROLL_FILL_PASSES });
         }
     });
 
     window.__inboxResetThreadsPagination = () => {
         threadsAppended = false;
         autoFillPasses = 0;
+        threadsTotal = null;
     };
 
     window.__inboxSyncThreadsLoadMore = () => {
         syncThreadsLoadMoreButton();
         autoFillPasses = 0;
-        fillThreadsIfNeeded();
+        fillThreadsIfNeeded(MAX_AUTO_FILL_PASSES);
+    };
+
+    window.__inboxSetThreadsTotal = (total) => {
+        threadsTotal = typeof total === 'number' ? total : null;
+        syncThreadsCountLabel();
     };
 
     // Seed button from Blade cursor state, then catch up via poll/auto-fill.
@@ -5212,6 +5277,7 @@ function initInboxSearch() {
                 hasMore: Boolean(data.has_more),
             });
             window.__inboxResetThreadsPagination?.();
+            window.__inboxSetThreadsTotal?.(data.total);
             window.__inboxSyncThreadsLoadMore?.();
 
             const nextQuery = params.toString();
