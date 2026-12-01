@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 return [
-    'threads_per_page' => (int) env('INBOX_THREADS_PER_PAGE', 25),
+    // First paint + each "load more" page. Cap is still 50 in InboxQueryService.
+    'threads_per_page' => (int) env('INBOX_THREADS_PER_PAGE', 50),
 
     'messages_per_page' => (int) env('INBOX_MESSAGES_PER_PAGE', 50),
 

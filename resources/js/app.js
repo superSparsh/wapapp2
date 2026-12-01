@@ -2389,6 +2389,73 @@ function initInboxRealtime() {
 
     let threadsAppended = false;
     let loadingMoreThreads = false;
+    let autoFillPasses = 0;
+    const MAX_AUTO_FILL_PASSES = 10;
+
+    const syncThreadsLoadMoreButton = (list = document.querySelector('[data-inbox-thread-list]')) => {
+        if (!list) {
+            return;
+        }
+
+        const state = getThreadsCursorState();
+        let button = list.querySelector('[data-inbox-threads-load-more]');
+
+        if (!state.hasMore || !state.cursor) {
+            button?.remove();
+            return;
+        }
+
+        if (!button) {
+            button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.inboxThreadsLoadMore = '1';
+            button.className =
+                'fd-btn mx-3 mb-3 mt-1 flex w-[calc(100%-1.5rem)] shrink-0 items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-text-body transition hover:bg-elevated disabled:opacity-60';
+            button.addEventListener('click', () => {
+                autoFillPasses = 0;
+                loadMoreThreads({ allowAutoFill: true });
+            });
+            list.appendChild(button);
+        } else {
+            list.appendChild(button);
+        }
+
+        button.disabled = loadingMoreThreads;
+        button.textContent = loadingMoreThreads ? 'Loading more chats…' : 'Load more chats';
+    };
+
+    const listNeedsMoreThreads = (list) => {
+        if (!list) {
+            return false;
+        }
+
+        const state = getThreadsCursorState();
+        if (!state.hasMore || !state.cursor) {
+            return false;
+        }
+
+        // No scrollbar yet (short viewport / few rows) OR user is near the bottom.
+        const canScroll = list.scrollHeight > list.clientHeight + 4;
+        const remaining = list.scrollHeight - list.scrollTop - list.clientHeight;
+
+        return !canScroll || remaining < 140;
+    };
+
+    const fillThreadsIfNeeded = async () => {
+        const list = document.querySelector('[data-inbox-thread-list]');
+        if (!listNeedsMoreThreads(list) || loadingMoreThreads) {
+            syncThreadsLoadMoreButton(list);
+            return;
+        }
+
+        if (autoFillPasses >= MAX_AUTO_FILL_PASSES) {
+            syncThreadsLoadMoreButton(list);
+            return;
+        }
+
+        autoFillPasses += 1;
+        await loadMoreThreads({ allowAutoFill: true });
+    };
 
     const refreshThreadList = async () => {
         // Don't clobber an active search query mid-typing.
@@ -2447,6 +2514,7 @@ function initInboxRealtime() {
                     }
                 });
                 applyUnreadTotal();
+                syncThreadsLoadMoreButton(list);
                 return;
             }
 
@@ -2455,12 +2523,14 @@ function initInboxRealtime() {
                 hasMore: Boolean(data.has_more),
             });
             threadsAppended = false;
+            autoFillPasses = 0;
 
             if (threads.length === 0) {
                 if (!list.querySelector('[data-thread-uuid]')) {
                     list.innerHTML = '<div class="flex flex-col items-center gap-1 p-6 text-center" data-inbox-thread-empty><p class="text-sm text-text-body/70">No conversations in this date range.</p><p class="text-xs text-text-body/50">Try a longer date range in the filters above.</p></div>';
                 }
                 applyUnreadTotal();
+                syncThreadsLoadMoreButton(list);
                 return;
             }
 
@@ -2483,6 +2553,7 @@ function initInboxRealtime() {
             if (html.length === 0) {
                 list.innerHTML = '<div class="flex flex-col items-center gap-1 p-6 text-center" data-inbox-thread-empty><p class="text-sm text-text-body/70">No conversations in this date range.</p><p class="text-xs text-text-body/50">Try a longer date range in the filters above.</p></div>';
                 applyUnreadTotal();
+                syncThreadsLoadMoreButton(list);
                 return;
             }
 
@@ -2490,18 +2561,22 @@ function initInboxRealtime() {
             list.innerHTML = html.join('');
             list.scrollTop = prevScroll;
             applyUnreadTotal();
+            syncThreadsLoadMoreButton(list);
+            await fillThreadsIfNeeded();
         } catch {
             // Ignore transient poll errors.
         }
     };
 
-    const loadMoreThreads = async () => {
+    const loadMoreThreads = async ({ allowAutoFill = false } = {}) => {
         const state = getThreadsCursorState();
         if (!state.hasMore || !state.cursor || loadingMoreThreads) {
+            syncThreadsLoadMoreButton();
             return;
         }
 
         loadingMoreThreads = true;
+        syncThreadsLoadMoreButton();
 
         try {
             const params = new URLSearchParams(window.location.search);
@@ -2526,13 +2601,18 @@ function initInboxRealtime() {
             const existing = new Set(
                 [...list.querySelectorAll('[data-thread-uuid]')].map((el) => el.dataset.threadUuid),
             );
+            const button = list.querySelector('[data-inbox-threads-load-more]');
 
             threads.forEach((thread) => {
-                if (!thread?.uuid || existing.has(thread.uuid)) {
+                if (!thread?.uuid || existing.has(thread.uuid) || !threadHasIdentity(thread)) {
                     return;
                 }
 
-                list.insertAdjacentHTML('beforeend', buildThreadRowHtml(thread, selectedUuid));
+                if (button) {
+                    button.insertAdjacentHTML('beforebegin', buildThreadRowHtml(thread, selectedUuid));
+                } else {
+                    list.insertAdjacentHTML('beforeend', buildThreadRowHtml(thread, selectedUuid));
+                }
                 existing.add(thread.uuid);
             });
 
@@ -2545,6 +2625,11 @@ function initInboxRealtime() {
             // Ignore transient load-more errors.
         } finally {
             loadingMoreThreads = false;
+            syncThreadsLoadMoreButton();
+
+            if (allowAutoFill) {
+                await fillThreadsIfNeeded();
+            }
         }
     };
 
@@ -2555,14 +2640,25 @@ function initInboxRealtime() {
         }
 
         const remaining = threadList.scrollHeight - threadList.scrollTop - threadList.clientHeight;
-        if (remaining < 120) {
-            loadMoreThreads();
+        if (remaining < 140) {
+            autoFillPasses = 0;
+            loadMoreThreads({ allowAutoFill: true });
         }
     });
 
     window.__inboxResetThreadsPagination = () => {
         threadsAppended = false;
+        autoFillPasses = 0;
     };
+
+    window.__inboxSyncThreadsLoadMore = () => {
+        syncThreadsLoadMoreButton();
+        autoFillPasses = 0;
+        fillThreadsIfNeeded();
+    };
+
+    // Seed button from Blade cursor state, then catch up via poll/auto-fill.
+    syncThreadsLoadMoreButton(threadList);
 
     // Immediate catch-up, then legacy-like list polling.
     refreshThreadList();
@@ -5116,6 +5212,7 @@ function initInboxSearch() {
                 hasMore: Boolean(data.has_more),
             });
             window.__inboxResetThreadsPagination?.();
+            window.__inboxSyncThreadsLoadMore?.();
 
             const nextQuery = params.toString();
             const nextUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`;
