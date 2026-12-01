@@ -21,6 +21,28 @@ class InboxQueryService
     ) {}
 
     /**
+     * Filtered conversation query (shared by web + mobile inbox lists).
+     *
+     * @param  array{unassigned?: bool, user_id?: int, team_member_id?: int}|null  $assigneeFilter
+     */
+    public function threadQuery(
+        WhatsappLine $line,
+        ?string $search = null,
+        bool $unreadOnly = false,
+        ?int $lookbackDays = null,
+        ?string $scope = null,
+        ?array $assigneeFilter = null,
+    ): Builder {
+        $lookbackDays = $this->normalizeLookbackDays($lookbackDays);
+        $since = now()->subDays($lookbackDays);
+
+        return $this->baseThreadQuery($line, $since, $search, $unreadOnly, $scope, $assigneeFilter)
+            ->with(['latestMessage'])
+            ->orderByDesc('last_message_at')
+            ->orderByDesc('id');
+    }
+
+    /**
      * @return array{
      *     items: array<int, array<string, mixed>>,
      *     next_cursor: ?string,

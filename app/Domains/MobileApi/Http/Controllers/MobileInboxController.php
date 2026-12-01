@@ -1318,44 +1318,91 @@ class MobileInboxController extends Controller
         ];
     }
 
+    /**
+     * Filter options for mobile inbox (web toolbar parity).
+     * GET /mobile/inbox/filter-options
+     */
+    public function filterOptions(): JsonResponse
+    {
+        $options = $this->inboxService->filterOptions();
+        $options['lines'] = $this->inboxService->availableLines();
+        $options['default_lookback_days'] = (int) config('inbox.default_lookback_days', 7);
+        $options['lookback_labels'] = config('inbox.lookback_labels', []);
+
+        return response()->json([
+            'success' => true,
+            'data' => $options,
+        ]);
+    }
+
+    /**
+     * Delete a conversation (messages + conversation). Contact is kept.
+     * DELETE /mobile/inbox/conversations
+     */
+    public function deleteConversation(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'whatsapp_number' => ['required', 'string', 'max:32'],
+            'conversation_id' => ['nullable', 'integer'],
+            'customer_phone' => ['nullable', 'string', 'max:32'],
+            'to_number' => ['nullable', 'string', 'max:32'],
+        ]);
+
+        $line = $this->lines->resolve($validated['whatsapp_number']);
+        $conversation = $this->lines->findConversation(
+            $line,
+            $validated['customer_phone'] ?? $validated['to_number'] ?? null,
+            isset($validated['conversation_id']) ? (int) $validated['conversation_id'] : null,
+        );
+
+        $this->inboxService->deleteConversation($conversation);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Conversation deleted',
+        ]);
+    }
+
     private function conversationQuery(Request $request, bool $unreadOnly = false): \Illuminate\Database\Eloquent\Builder
     {
         $line = $this->lines->resolve($request->input('whatsapp_number'));
-        // Match web inbox defaults/allowed lookbacks (1, 3, 7, 90, 180, 365).
-        $allowed = config('inbox.allowed_lookback_days', [1, 3, 7, 90, 180, 365]);
-        $lookbackDays = $request->integer('days')
-            ?: ($request->integer('months') ? $request->integer('months') * 30 : 0);
-        if ($lookbackDays <= 0 || ! in_array($lookbackDays, $allowed, true)) {
-            $lookbackDays = (int) config('inbox.default_lookback_days', 7);
-        }
-
-        $query = Conversation::query()
-            ->where('whatsapp_line_id', $line->id)
-            // Do NOT include null last_message_at — that made date filters look broken.
-            ->where('last_message_at', '>=', now()->subDays($lookbackDays))
-            ->with(['latestMessage'])
-            ->orderByDesc('last_message_at')
-            ->orderByDesc('id');
-
-        if ($unreadOnly || $request->boolean('unread_only') || $request->boolean('unread')) {
-            $query->where('unread_count', '>', 0);
-        }
-
-        $search = $request->input('search') ?: $request->input('q');
-        if (filled($search)) {
-            $term = '%'.trim((string) $search).'%';
-            $query->where(function ($builder) use ($term): void {
-                $builder->where('contact_name', 'like', $term)
-                    ->orWhere('contact_phone', 'like', $term);
-            });
-        }
 
         $assigned = $this->accessService->assignedLineIds();
         if ($assigned !== [] && ! in_array((int) $line->id, array_map('intval', $assigned), true)) {
             abort(403, 'This WhatsApp number is not assigned to your account.');
         }
 
-        return $query;
+        $scope = $request->string('scope')->trim()->toString() ?: null;
+        if (! in_array($scope, [null, '', 'all', 'unread', 'mine'], true)) {
+            $scope = null;
+        }
+        if ($scope === 'all' || $scope === '') {
+            $scope = null;
+        }
+
+        $assignee = $request->string('assignee')->trim()->toString() ?: null;
+        $assigneeFilter = $this->assignmentService->resolveAssigneeFilter($assignee);
+
+        $effectiveUnread = $unreadOnly
+            || $request->boolean('unread_only')
+            || $request->boolean('unreadOnly')
+            || $request->boolean('unread')
+            || $scope === 'unread';
+
+        // Unread chip uses unreadOnly; keep mine scope when combined.
+        if ($effectiveUnread && $scope === 'unread') {
+            $scope = null;
+        }
+
+        return $this->queryService->threadQuery(
+            line: $line,
+            search: $request->input('search') ?: $request->input('q'),
+            unreadOnly: $effectiveUnread,
+            lookbackDays: $request->integer('days')
+                ?: ($request->integer('months') ? $request->integer('months') * 30 : null),
+            scope: $scope,
+            assigneeFilter: $assigneeFilter,
+        );
     }
 
     private function sendResult(\App\Models\Message $message): JsonResponse

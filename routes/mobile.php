@@ -62,8 +62,11 @@ Route::prefix('v1/mobile')->middleware(['jwt.auth', 'throttle:mobile-api'])->gro
         Route::post('conversations/multiple', [MobileInboxController::class, 'getMultipleConversations']);
         Route::post('conversations/export', [MobileInboxController::class, 'exportConversation'])
             ->middleware('throttle:mobile-send');
+        Route::delete('conversations', [MobileInboxController::class, 'deleteConversation'])
+            ->middleware('throttle:mobile-send');
         Route::get('export-all', [MobileInboxController::class, 'exportAll'])
             ->middleware('throttle:mobile-send');
+        Route::get('filter-options', [MobileInboxController::class, 'filterOptions']);
         Route::post('mark-all-read', [MobileInboxController::class, 'markAllRead']);
         Route::get('conversation', [MobileInboxController::class, 'getConversation']);
         Route::post('conversation/status', [MobileInboxController::class, 'updateConversationStatus']);
