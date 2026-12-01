@@ -398,6 +398,80 @@ class MobileInboxTest extends TestCase
             ->assertHeader('Content-Type', 'video/mp4');
     }
 
+    public function test_inbound_document_returns_local_mobile_media_url_and_streams(): void
+    {
+        \Illuminate\Support\Facades\Http::fake([
+            'https://cdn.example.com/*' => \Illuminate\Support\Facades\Http::response('%PDF-1.4 fake', 200, [
+                'Content-Type' => 'application/pdf',
+            ]),
+        ]);
+
+        tenancy()->initialize($this->testTenant);
+
+        $disk = (string) config('whatsapp.media.disk', 'public');
+        \Illuminate\Support\Facades\Storage::fake($disk);
+
+        $contact = Contact::factory()->create(['name' => 'Doc User', 'phone' => '918888888805']);
+        $conversation = Conversation::factory()->create([
+            'whatsapp_line_id' => $this->testLine->id,
+            'contact_id' => $contact->id,
+            'contact_phone' => $contact->phone,
+            'line_phone' => $this->testLine->phone,
+            'contact_name' => $contact->name,
+            'last_message_at' => now(),
+        ]);
+
+        Message::query()->create([
+            'conversation_id' => $conversation->id,
+            'body' => 'Please review',
+            'direction' => MessageDirection::Inbound,
+            'message_type' => MessageType::Document,
+            'status' => MessageStatus::Delivered,
+            'metadata' => [
+                'media_url' => 'https://cdn.example.com/invoice.pdf',
+                'file_name' => 'invoice.pdf',
+                'file_type' => 'application/pdf',
+                'raw_message' => [
+                    'document' => [
+                        'link' => 'https://cdn.example.com/invoice.pdf',
+                        'fileName' => 'invoice.pdf',
+                        'mimeType' => 'application/pdf',
+                        'caption' => 'Please review',
+                    ],
+                ],
+            ],
+        ]);
+
+        $conversationId = (int) $conversation->id;
+        tenancy()->end();
+
+        $open = $this->withToken($this->accessToken)
+            ->getJson('/api/v1/mobile/inbox/conversation?whatsapp_number=919999999999&conversation_id='.$conversationId)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $msg = $open->json('data.msgs.0');
+        $this->assertSame('document', $msg['message_type']);
+        $this->assertSame('frnd', $msg['type']);
+        $this->assertSame('invoice.pdf', $msg['file_name']);
+        $this->assertNotEmpty($msg['media_url']);
+        $this->assertStringContainsString('/api/v1/mobile/inbox/media/inbox/inbound/', $msg['media_url']);
+        $this->assertStringContainsString('access_token=', $msg['media_url']);
+        $this->assertStringContainsString('filename=invoice.pdf', $msg['media_url']);
+        $this->assertStringContainsString('application/pdf', (string) ($msg['mime'] ?? $msg['media_type'] ?? ''));
+        $this->assertStringNotContainsString('cdn.example.com', $msg['media_url']);
+
+        $streamPath = parse_url($msg['media_url'], PHP_URL_PATH);
+        parse_str((string) parse_url($msg['media_url'], PHP_URL_QUERY), $query);
+        $this->assertNotEmpty($query['access_token'] ?? null);
+        $this->assertSame('invoice.pdf', $query['filename'] ?? null);
+
+        $this->get($streamPath.'?'.http_build_query($query))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('Content-Disposition', 'inline; filename="invoice.pdf"');
+    }
+
     public function test_provider_keys_and_ai_endpoints(): void
     {
         $this->withToken($this->accessToken)

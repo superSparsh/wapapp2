@@ -292,6 +292,47 @@ class InboundInteractiveReplyParseTest extends TestCase
         $this->assertSame('application/pdf', $result['metadata']['file_type']);
     }
 
+    public function test_document_message_extracts_url_mimetype_and_nested_name(): void
+    {
+        $result = $this->parse([
+            'Type' => 'DOCUMENT',
+            'Message' => json_encode([
+                'url' => 'https://cdn.example.com/contract.docx',
+                'mimeType' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'document' => [
+                    'name' => 'contract.docx',
+                ],
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->assertSame('https://cdn.example.com/contract.docx', $result['metadata']['media_url']);
+        $this->assertSame('contract.docx', $result['metadata']['file_name']);
+        $this->assertSame(
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            $result['metadata']['file_type'],
+        );
+    }
+
+    public function test_nested_document_object_extracts_link_and_filename(): void
+    {
+        $result = $this->parse([
+            'Type' => 'DOCUMENT',
+            'Message' => json_encode([
+                'document' => [
+                    'link' => 'https://cdn.example.com/nested-invoice.pdf',
+                    'fileName' => 'nested-invoice.pdf',
+                    'mimeType' => 'application/pdf',
+                    'caption' => 'Please review',
+                ],
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->assertSame('Please review', $result['body']);
+        $this->assertSame('https://cdn.example.com/nested-invoice.pdf', $result['metadata']['media_url']);
+        $this->assertSame('nested-invoice.pdf', $result['metadata']['file_name']);
+        $this->assertSame('application/pdf', $result['metadata']['file_type']);
+    }
+
     public function test_plain_image_url_becomes_media_url(): void
     {
         $result = $this->parse([

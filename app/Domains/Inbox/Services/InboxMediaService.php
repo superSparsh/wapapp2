@@ -202,7 +202,7 @@ class InboxMediaService
      * WhatsApp voice notes are usually .ogg/opus; wrong MIME (octet-stream)
      * or missing Accept-Ranges makes browser <audio> refuse to play.
      */
-    public function stream(string $path): SymfonyResponse
+    public function stream(string $path, ?string $downloadName = null): SymfonyResponse
     {
         $path = $this->normalizePath($path);
         $disk = Storage::disk((string) config('whatsapp.media.disk', 'public'));
@@ -212,7 +212,7 @@ class InboxMediaService
         }
 
         $mime = $this->resolveStreamMime($disk, $path);
-        $filename = basename($path);
+        $filename = $this->safeDownloadName($downloadName, $path);
 
         // Local disks get Range support via BinaryFileResponse (needed for audio seeking/play).
         try {
@@ -240,6 +240,21 @@ class InboxMediaService
             'Accept-Ranges' => 'bytes',
             'Cache-Control' => 'private, max-age=3600',
         ]);
+    }
+
+    /**
+     * Prefer the original WhatsApp/CAMS file name for Content-Disposition (esp. documents).
+     */
+    private function safeDownloadName(?string $downloadName, string $path): string
+    {
+        $candidate = basename(str_replace(["\0", '\\'], '', trim((string) $downloadName)));
+        $candidate = str_replace(['"', "\r", "\n"], '', $candidate);
+
+        if ($candidate !== '' && $candidate !== '.' && $candidate !== '..') {
+            return $candidate;
+        }
+
+        return basename($path);
     }
 
     /**
@@ -280,6 +295,15 @@ class InboxMediaService
             'webp' => 'image/webp',
             'gif' => 'image/gif',
             'pdf' => 'application/pdf',
+            'doc' => 'application/msword',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'xls' => 'application/vnd.ms-excel',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'ppt' => 'application/vnd.ms-powerpoint',
+            'pptx' => 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+            'txt' => 'text/plain',
+            'csv' => 'text/csv',
+            'zip' => 'application/zip',
             default => $mime !== '' ? $mime : 'application/octet-stream',
         };
     }

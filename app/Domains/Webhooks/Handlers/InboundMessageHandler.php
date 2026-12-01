@@ -587,7 +587,13 @@ class InboundMessageHandler
                 $decoded['fileName'] ?? null,
                 $decoded['filename'] ?? null,
                 $decoded['file_name'] ?? null,
-                is_array($decoded['document'] ?? null) ? ($decoded['document']['filename'] ?? $decoded['document']['fileName'] ?? null) : null,
+                is_array($decoded['document'] ?? null) ? (
+                    $decoded['document']['filename']
+                    ?? $decoded['document']['fileName']
+                    ?? $decoded['document']['file_name']
+                    ?? $decoded['document']['name']
+                    ?? null
+                ) : null,
             );
             if ($fileName !== null) {
                 $metadata['file_name'] = $fileName;

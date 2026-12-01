@@ -132,12 +132,32 @@ final class MobileInboxPresenter
                         break;
                     }
                 }
+                if (($fileName === null || $fileName === '') && is_array($raw['document'] ?? null)) {
+                    foreach (['fileName', 'filename', 'file_name', 'name'] as $key) {
+                        $nestedName = $raw['document'][$key] ?? null;
+                        if (is_string($nestedName) && trim($nestedName) !== '') {
+                            $fileName = trim($nestedName);
+                            $metadata['file_name'] = $fileName;
+                            break;
+                        }
+                    }
+                }
             }
             if (! isset($metadata['file_type']) || trim((string) $metadata['file_type']) === '') {
                 foreach (['mimeType', 'fileType', 'mime_type', 'file_type'] as $key) {
                     if (isset($raw[$key]) && is_string($raw[$key]) && trim($raw[$key]) !== '') {
                         $metadata['file_type'] = trim($raw[$key]);
                         break;
+                    }
+                }
+                if ((! isset($metadata['file_type']) || trim((string) $metadata['file_type']) === '')
+                    && is_array($raw['document'] ?? null)) {
+                    foreach (['mimeType', 'fileType', 'mime_type', 'file_type'] as $key) {
+                        $nestedType = $raw['document'][$key] ?? null;
+                        if (is_string($nestedType) && trim($nestedType) !== '') {
+                            $metadata['file_type'] = trim($nestedType);
+                            break;
+                        }
                     }
                 }
             }
@@ -230,7 +250,9 @@ final class MobileInboxPresenter
         $path = trim(str_replace('\\', '/', (string) ($metadata['media_path'] ?? '')), '/');
 
         if ($path !== '' && $mediaService->isInboxMediaPath($path)) {
-            return self::withAccessToken(url('/api/v1/mobile/inbox/media/'.$path));
+            return self::withAccessToken(
+                self::withDownloadFilename(url('/api/v1/mobile/inbox/media/'.$path), $metadata)
+            );
         }
 
         $raw = trim((string) $displayUrl);
@@ -239,11 +261,21 @@ final class MobileInboxPresenter
         }
 
         if (preg_match('#/inbox/media/(.+)$#', $raw, $matches) === 1) {
-            return self::withAccessToken(url('/api/v1/mobile/inbox/media/'.ltrim($matches[1], '/')));
+            return self::withAccessToken(
+                self::withDownloadFilename(
+                    url('/api/v1/mobile/inbox/media/'.ltrim($matches[1], '/')),
+                    $metadata,
+                )
+            );
         }
 
         if ($mediaService->isInboxMediaPath(ltrim($raw, '/'))) {
-            return self::withAccessToken(url('/api/v1/mobile/inbox/media/'.ltrim($raw, '/')));
+            return self::withAccessToken(
+                self::withDownloadFilename(
+                    url('/api/v1/mobile/inbox/media/'.ltrim($raw, '/')),
+                    $metadata,
+                )
+            );
         }
 
         // Never hand expiring CDN/OSS URLs to the app — require a local lifetime copy.
@@ -252,6 +284,21 @@ final class MobileInboxPresenter
         }
 
         return $raw;
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    private static function withDownloadFilename(string $url, array $metadata): string
+    {
+        $fileName = trim((string) ($metadata['file_name'] ?? ''));
+        if ($fileName === '' || str_contains($url, 'filename=')) {
+            return $url;
+        }
+
+        $separator = str_contains($url, '?') ? '&' : '?';
+
+        return $url.$separator.'filename='.rawurlencode(basename($fileName));
     }
 
     /**

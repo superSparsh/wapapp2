@@ -59,10 +59,16 @@ class MobileInboxController extends Controller
     /**
      * GET /mobile/inbox/media/{path}
      * JWT-auth media stream (web /inbox/media requires session cookies).
+     * Optional ?filename= keeps the original document name in Content-Disposition.
      */
-    public function showMedia(string $path): SymfonyResponse
+    public function showMedia(string $path, Request $request): SymfonyResponse
     {
-        return $this->mediaService->stream($path);
+        $filename = $request->query('filename');
+
+        return $this->mediaService->stream(
+            $path,
+            is_string($filename) ? $filename : null,
+        );
     }
 
     /**
