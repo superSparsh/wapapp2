@@ -276,12 +276,16 @@ class InboxQueryService
             return;
         }
 
-        $query->where(function (Builder $builder) use ($cursorAt, $cursorId): void {
+        // Compare against the formatted datetime string Laravel stores/reads, so
+        // campaign bursts that share the same second still page via id tie-break.
+        $cursorAtValue = $cursorAt->format('Y-m-d H:i:s');
+
+        $query->where(function (Builder $builder) use ($cursorAtValue, $cursorId): void {
             $builder
-                ->where('last_message_at', '<', $cursorAt)
-                ->orWhere(function (Builder $nested) use ($cursorAt, $cursorId): void {
+                ->where('last_message_at', '<', $cursorAtValue)
+                ->orWhere(function (Builder $nested) use ($cursorAtValue, $cursorId): void {
                     $nested
-                        ->where('last_message_at', '=', $cursorAt)
+                        ->where('last_message_at', '=', $cursorAtValue)
                         ->where('id', '<', $cursorId);
                 });
         });

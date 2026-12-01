@@ -57,6 +57,57 @@ class InboxQueryServiceTest extends TestCase
         $this->assertSame($conversation->uuid, $page['items'][0]['uuid']);
         $this->assertSame('Hello there', $page['items'][0]['preview']);
         $this->assertFalse($page['has_more']);
+        $this->assertSame(1, $page['total']);
+    }
+
+    public function test_cursor_pagination_returns_every_thread_with_identical_timestamps(): void
+    {
+        // Campaign sends often stamp many conversations in the same second.
+        $sharedAt = now()->startOfSecond();
+        $uuids = [];
+
+        for ($i = 0; $i < 7; $i++) {
+            $contact = Contact::factory()->create([
+                'name' => 'Campaign '.$i,
+                'phone' => '91888888780'.$i,
+            ]);
+            $conversation = Conversation::factory()->create([
+                'whatsapp_line_id' => $this->testLine->id,
+                'contact_id' => $contact->id,
+                'contact_phone' => $contact->phone,
+                'line_phone' => $this->testLine->phone,
+                'contact_name' => $contact->name,
+                'last_message_at' => $sharedAt,
+            ]);
+            $uuids[] = $conversation->uuid;
+        }
+
+        $seen = [];
+        $cursor = null;
+
+        do {
+            $page = $this->queryService->paginateThreads(
+                line: $this->testLine,
+                cursor: $cursor,
+                limit: 3,
+            );
+
+            $this->assertSame(7, $page['total']);
+            $this->assertLessThanOrEqual(3, count($page['items']));
+
+            foreach ($page['items'] as $item) {
+                $this->assertNotContains($item['uuid'], $seen, 'Cursor skipped or duplicated a thread');
+                $seen[] = $item['uuid'];
+            }
+
+            $cursor = $page['next_cursor'];
+            $this->assertSame($page['has_more'], filled($cursor));
+        } while ($page['has_more']);
+
+        sort($uuids);
+        $seenSorted = $seen;
+        sort($seenSorted);
+        $this->assertSame($uuids, $seenSorted);
     }
 
     public function test_it_filters_threads_by_search_and_unread(): void

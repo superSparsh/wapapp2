@@ -165,13 +165,17 @@ final class InboxPresenter
         return null;
     }
 
+    /**
+     * Cursor uses the DB datetime string (not unix ts) so MySQL TIMESTAMP/timezone
+     * comparisons stay exact — critical when thousands of campaign chats share a second.
+     */
     public static function encodeCursor(?\DateTimeInterface $at, int $id): ?string
     {
         if ($at === null) {
             return null;
         }
 
-        return Carbon::instance($at)->getTimestamp().'|'.$id;
+        return Carbon::instance($at)->format('Y-m-d H:i:s').'|'.$id;
     }
 
     /**
@@ -187,12 +191,27 @@ final class InboxPresenter
             return [null, null];
         }
 
-        [$timestamp, $id] = explode('|', $cursor, 2);
+        [$stamp, $id] = explode('|', $cursor, 2);
 
-        if (! is_numeric($timestamp) || ! is_numeric($id)) {
+        if (! is_numeric($id)) {
             return [null, null];
         }
 
-        return [Carbon::createFromTimestamp((int) $timestamp), (int) $id];
+        $id = (int) $id;
+
+        // Legacy unix-timestamp cursors (pre datetime-string format).
+        if (is_numeric($stamp)) {
+            return [Carbon::createFromTimestamp((int) $stamp), $id];
+        }
+
+        try {
+            return [
+                Carbon::createFromFormat('Y-m-d H:i:s', $stamp, config('app.timezone'))
+                    ?: Carbon::parse($stamp, config('app.timezone')),
+                $id,
+            ];
+        } catch (\Throwable) {
+            return [null, null];
+        }
     }
 }

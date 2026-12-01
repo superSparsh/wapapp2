@@ -2388,13 +2388,12 @@ function initInboxRealtime() {
     }
 
     let loadingMoreThreads = false;
-    let autoFillPasses = 0;
     let threadsTotal = null;
+    // Once the user clicks Load more, poll must never reset the cursor back to page 1.
+    let hasLoadedOlderPages = false;
     // In-memory cursor — dataset alone was easy to lose across rebuilds.
     let threadsCursor = String(root.dataset.threadsCursor || '').trim();
     let threadsHasMore = root.dataset.threadsHasMore === '1';
-    const MAX_AUTO_FILL_PASSES = 8;
-    const MAX_SCROLL_FILL_PASSES = 80;
 
     const threadList = document.querySelector('[data-inbox-thread-list]');
     const loadMoreButton = document.querySelector('[data-inbox-threads-load-more]');
@@ -2404,7 +2403,11 @@ function initInboxRealtime() {
 
     const rememberThreadPagination = ({ cursor = '', hasMore = false, total = threadsTotal } = {}) => {
         threadsCursor = String(cursor || '').trim();
-        threadsHasMore = Boolean(hasMore) && threadsCursor !== '';
+        // Keep hasMore even if cursor briefly missing so the button doesn't vanish mid-flight.
+        threadsHasMore = Boolean(hasMore);
+        if (threadsHasMore && threadsCursor === '') {
+            threadsHasMore = false;
+        }
         if (typeof total === 'number') {
             threadsTotal = total;
         }
@@ -2458,32 +2461,6 @@ function initInboxRealtime() {
               : 'Load more chats';
 
         syncThreadsCountLabel();
-    };
-
-    const listNeedsMoreThreads = () => {
-        if (!threadList || !threadsHasMore || !threadsCursor || loadingMoreThreads) {
-            return false;
-        }
-
-        const canScroll = threadList.scrollHeight > threadList.clientHeight + 4;
-        const remaining = threadList.scrollHeight - threadList.scrollTop - threadList.clientHeight;
-
-        return !canScroll || remaining < 140;
-    };
-
-    const fillThreadsIfNeeded = async (maxPasses = MAX_AUTO_FILL_PASSES) => {
-        if (!listNeedsMoreThreads()) {
-            syncThreadsLoadMoreButton();
-            return;
-        }
-
-        if (autoFillPasses >= maxPasses) {
-            syncThreadsLoadMoreButton();
-            return;
-        }
-
-        autoFillPasses += 1;
-        await loadMoreThreads({ allowAutoFill: true, maxPasses });
     };
 
     const upsertFirstPageThreads = (threads) => {
@@ -2542,10 +2519,8 @@ function initInboxRealtime() {
                 syncInboxNavBadge();
             }
 
-            // Keep pagination cursor if user already loaded older pages.
-            // Only adopt a fresh page-1 cursor when we still have no older pages loaded.
-            const loadedOlderPages = visibleThreadCount() > threads.length;
-            if (!loadedOlderPages) {
+            // Never let poll rewind pagination after the user clicked Load more.
+            if (!hasLoadedOlderPages) {
                 rememberThreadPagination({
                     cursor: data.next_cursor || '',
                     hasMore: Boolean(data.has_more),
@@ -2566,27 +2541,25 @@ function initInboxRealtime() {
 
             upsertFirstPageThreads(threads);
             syncThreadsLoadMoreButton();
-            await fillThreadsIfNeeded(MAX_AUTO_FILL_PASSES);
         } catch {
             // Ignore transient poll errors.
         }
     };
 
-    const loadMoreThreads = async ({
-        allowAutoFill = false,
-        maxPasses = MAX_AUTO_FILL_PASSES,
-    } = {}) => {
+    // Manual only — one page per button click. No scroll / auto-fill loading.
+    const loadMoreThreads = async () => {
         if (!threadsHasMore || !threadsCursor || loadingMoreThreads) {
             syncThreadsLoadMoreButton();
             return;
         }
 
+        const requestCursor = threadsCursor;
         loadingMoreThreads = true;
         syncThreadsLoadMoreButton();
 
         try {
             const params = new URLSearchParams(window.location.search);
-            params.set('cursor', threadsCursor);
+            params.set('cursor', requestCursor);
             const response = await fetch(`${threadsUrl}?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 credentials: 'same-origin',
@@ -2611,6 +2584,7 @@ function initInboxRealtime() {
                 [...threadList.querySelectorAll('[data-thread-uuid]')].map((el) => el.dataset.threadUuid),
             );
 
+            let appended = 0;
             threads.forEach((thread) => {
                 if (!thread?.uuid || existing.has(thread.uuid) || !threadHasIdentity(thread)) {
                     return;
@@ -2618,51 +2592,40 @@ function initInboxRealtime() {
 
                 threadList.insertAdjacentHTML('beforeend', buildThreadRowHtml(thread, selectedUuid));
                 existing.add(thread.uuid);
+                appended += 1;
             });
 
+            // Advance cursor from this response even if some rows were already on screen.
             rememberThreadPagination({
                 cursor: data.next_cursor || '',
                 hasMore: Boolean(data.has_more),
                 total: data.total,
             });
+            hasLoadedOlderPages = true;
+
+            if (appended === 0 && data.has_more && data.next_cursor) {
+                // Same-second campaign bursts can briefly return already-visible rows;
+                // keep the button so the next click advances past them.
+                syncThreadsLoadMoreButton();
+            }
         } catch {
             // Ignore transient load-more errors.
         } finally {
             loadingMoreThreads = false;
             syncThreadsLoadMoreButton();
-
-            if (allowAutoFill) {
-                await fillThreadsIfNeeded(maxPasses);
-            }
         }
     };
 
     loadMoreButton?.addEventListener('click', () => {
-        autoFillPasses = 0;
-        loadMoreThreads({ allowAutoFill: true, maxPasses: MAX_SCROLL_FILL_PASSES });
-    });
-
-    threadList?.addEventListener('scroll', () => {
-        if (!threadList) {
-            return;
-        }
-
-        const remaining = threadList.scrollHeight - threadList.scrollTop - threadList.clientHeight;
-        if (remaining < 140) {
-            autoFillPasses = 0;
-            loadMoreThreads({ allowAutoFill: true, maxPasses: MAX_SCROLL_FILL_PASSES });
-        }
+        loadMoreThreads();
     });
 
     window.__inboxResetThreadsPagination = () => {
-        autoFillPasses = 0;
-        // Search/filter owns the next cursor via __inboxSetThreadsTotal + API response.
+        hasLoadedOlderPages = false;
     };
 
     window.__inboxSyncThreadsLoadMore = () => {
         syncThreadsLoadMoreButton();
-        autoFillPasses = 0;
-        fillThreadsIfNeeded(MAX_AUTO_FILL_PASSES);
     };
 
     window.__inboxSetThreadsTotal = (total) => {
@@ -2672,6 +2635,7 @@ function initInboxRealtime() {
 
     window.__inboxRememberThreadPagination = (payload = {}) => {
         rememberThreadPagination(payload);
+        hasLoadedOlderPages = false;
         syncThreadsLoadMoreButton();
     };
 
