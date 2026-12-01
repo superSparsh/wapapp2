@@ -53,9 +53,16 @@
 
   <div class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-[12px] bg-elevated shadow-[0px_4px_6px_rgba(0,0,0,0.04)]" data-inbox-thread-card>
     <div
-      class="hidden shrink-0 border-b border-divider px-3 py-1.5 text-[11px] text-text-body/60"
+      @class([
+        'shrink-0 border-b border-divider px-3 py-1.5 text-[11px] text-text-body/60',
+        'hidden' => count($threads) === 0,
+      ])
       data-inbox-threads-count
-    ></div>
+    >
+      @if (count($threads) > 0)
+        Showing {{ count($threads) }}{{ $threadsHasMore ? '+' : '' }} chats
+      @endif
+    </div>
     <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain touch-pan-y" data-inbox-thread-list>
       @forelse ($threads as $thread)
         <a
@@ -106,6 +113,19 @@
           <p class="text-xs text-text-body/50">Try a longer date range in the filters above to load older chats.</p>
         </div>
       @endforelse
+    </div>
+    {{-- Outside the scroll list so poll/rebuild can never destroy it. --}}
+    <div class="shrink-0 border-t border-divider p-2" data-inbox-threads-footer>
+      <button
+        type="button"
+        data-inbox-threads-load-more
+        @class([
+          'fd-btn flex w-full items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-text-body transition hover:bg-elevated disabled:opacity-60',
+          'hidden' => ! $threadsHasMore,
+        ])
+      >
+        Load more chats
+      </button>
     </div>
   </div>
 </div>

@@ -2387,111 +2387,98 @@ function initInboxRealtime() {
         return;
     }
 
-    let threadsAppended = false;
     let loadingMoreThreads = false;
     let autoFillPasses = 0;
     let threadsTotal = null;
-    // Initial fill only needs a scrollbar. Scroll/click can keep paging through big campaigns.
+    // In-memory cursor — dataset alone was easy to lose across rebuilds.
+    let threadsCursor = String(root.dataset.threadsCursor || '').trim();
+    let threadsHasMore = root.dataset.threadsHasMore === '1';
     const MAX_AUTO_FILL_PASSES = 8;
     const MAX_SCROLL_FILL_PASSES = 80;
 
-    const visibleThreadCount = (list) =>
+    const threadList = document.querySelector('[data-inbox-thread-list]');
+    const loadMoreButton = document.querySelector('[data-inbox-threads-load-more]');
+
+    const visibleThreadCount = (list = threadList) =>
         list ? list.querySelectorAll('[data-thread-uuid]').length : 0;
 
-    const syncThreadsCountLabel = (list = document.querySelector('[data-inbox-thread-list]')) => {
+    const rememberThreadPagination = ({ cursor = '', hasMore = false, total = threadsTotal } = {}) => {
+        threadsCursor = String(cursor || '').trim();
+        threadsHasMore = Boolean(hasMore) && threadsCursor !== '';
+        if (typeof total === 'number') {
+            threadsTotal = total;
+        }
+        setThreadsCursorState({ cursor: threadsCursor, hasMore: threadsHasMore });
+    };
+
+    const syncThreadsCountLabel = () => {
         const label = document.querySelector('[data-inbox-threads-count]');
         if (!label) {
             return;
         }
 
-        const shown = visibleThreadCount(list);
+        const shown = visibleThreadCount();
         if (shown <= 0) {
             label.textContent = '';
             label.classList.add('hidden');
             return;
         }
 
-        const state = getThreadsCursorState();
         if (typeof threadsTotal === 'number' && threadsTotal > 0) {
-            label.textContent = state.hasMore
+            label.textContent = threadsHasMore
                 ? `Showing ${shown} of ${threadsTotal} chats`
                 : `Showing ${threadsTotal} chats`;
         } else {
-            label.textContent = state.hasMore
-                ? `Showing ${shown} chats — scroll or load more`
+            label.textContent = threadsHasMore
+                ? `Showing ${shown}+ chats`
                 : `Showing ${shown} chats`;
         }
         label.classList.remove('hidden');
     };
 
-    const syncThreadsLoadMoreButton = (list = document.querySelector('[data-inbox-thread-list]')) => {
-        if (!list) {
+    const syncThreadsLoadMoreButton = () => {
+        if (!loadMoreButton) {
+            syncThreadsCountLabel();
             return;
         }
 
-        const state = getThreadsCursorState();
-        let button = list.querySelector('[data-inbox-threads-load-more]');
+        const show = threadsHasMore && threadsCursor !== '';
+        loadMoreButton.classList.toggle('hidden', !show);
+        loadMoreButton.disabled = loadingMoreThreads || !show;
 
-        if (!state.hasMore || !state.cursor) {
-            button?.remove();
-            syncThreadsCountLabel(list);
-            return;
-        }
-
-        if (!button) {
-            button = document.createElement('button');
-            button.type = 'button';
-            button.dataset.inboxThreadsLoadMore = '1';
-            button.className =
-                'fd-btn mx-3 mb-3 mt-1 flex w-[calc(100%-1.5rem)] shrink-0 items-center justify-center rounded-lg border border-border bg-surface px-3 py-2 text-xs font-medium text-text-body transition hover:bg-elevated disabled:opacity-60';
-            button.addEventListener('click', () => {
-                autoFillPasses = 0;
-                loadMoreThreads({ allowAutoFill: true, maxPasses: MAX_SCROLL_FILL_PASSES });
-            });
-            list.appendChild(button);
-        } else {
-            list.appendChild(button);
-        }
-
-        button.disabled = loadingMoreThreads;
         const remaining =
             typeof threadsTotal === 'number'
-                ? Math.max(0, threadsTotal - visibleThreadCount(list))
+                ? Math.max(0, threadsTotal - visibleThreadCount())
                 : null;
-        button.textContent = loadingMoreThreads
+
+        loadMoreButton.textContent = loadingMoreThreads
             ? 'Loading more chats…'
             : remaining && remaining > 0
               ? `Load more chats (${remaining} left)`
               : 'Load more chats';
-        syncThreadsCountLabel(list);
+
+        syncThreadsCountLabel();
     };
 
-    const listNeedsMoreThreads = (list) => {
-        if (!list) {
+    const listNeedsMoreThreads = () => {
+        if (!threadList || !threadsHasMore || !threadsCursor || loadingMoreThreads) {
             return false;
         }
 
-        const state = getThreadsCursorState();
-        if (!state.hasMore || !state.cursor) {
-            return false;
-        }
-
-        // No scrollbar yet (short viewport / few rows) OR user is near the bottom.
-        const canScroll = list.scrollHeight > list.clientHeight + 4;
-        const remaining = list.scrollHeight - list.scrollTop - list.clientHeight;
+        const canScroll = threadList.scrollHeight > threadList.clientHeight + 4;
+        const remaining = threadList.scrollHeight - threadList.scrollTop - threadList.clientHeight;
 
         return !canScroll || remaining < 140;
     };
 
     const fillThreadsIfNeeded = async (maxPasses = MAX_AUTO_FILL_PASSES) => {
-        const list = document.querySelector('[data-inbox-thread-list]');
-        if (!listNeedsMoreThreads(list) || loadingMoreThreads) {
-            syncThreadsLoadMoreButton(list);
+        if (!listNeedsMoreThreads()) {
+            syncThreadsLoadMoreButton();
             return;
         }
 
         if (autoFillPasses >= maxPasses) {
-            syncThreadsLoadMoreButton(list);
+            syncThreadsLoadMoreButton();
             return;
         }
 
@@ -2499,26 +2486,32 @@ function initInboxRealtime() {
         await loadMoreThreads({ allowAutoFill: true, maxPasses });
     };
 
-    const upsertFirstPageThreads = (list, threads) => {
+    const upsertFirstPageThreads = (threads) => {
+        if (!threadList) {
+            return;
+        }
+
+        threadList.querySelector('[data-inbox-thread-empty]')?.remove();
+
         const selectedUuid = inboxSelectedConversationUuid();
         [...threads].reverse().forEach((thread) => {
-            if (!thread?.uuid) {
+            if (!thread?.uuid || !threadHasIdentity(thread)) {
                 return;
             }
 
-            const existing = list.querySelector(`[data-thread-uuid="${thread.uuid}"]`);
+            const existing = threadList.querySelector(`[data-thread-uuid="${thread.uuid}"]`);
             if (existing) {
                 upsertThreadRow(thread, { bump: false });
-            } else if (threadHasIdentity(thread)) {
-                list.insertAdjacentHTML('afterbegin', buildThreadRowHtml(thread, selectedUuid));
+            } else {
+                threadList.insertAdjacentHTML('afterbegin', buildThreadRowHtml(thread, selectedUuid));
                 rememberThreadUnread(thread, { notify: true });
                 maybeRefreshOpenChat(thread);
             }
         });
     };
 
+    // Poll / realtime catch-up: NEVER wipe the list. Only merge page-1 updates.
     const refreshThreadList = async () => {
-        // Don't clobber an active search query mid-typing.
         const searchInput = document.querySelector('[data-inbox-search-input]');
         if (searchInput && document.activeElement === searchInput && searchInput.value.trim() !== '') {
             return;
@@ -2542,78 +2535,37 @@ function initInboxRealtime() {
 
             const data = await response.json();
             const threads = Array.isArray(data.items) ? data.items : [];
-            const list = document.querySelector('[data-inbox-thread-list]');
-            if (!list) {
-                return;
+
+            if (typeof data.unread_total === 'number') {
+                setInboxNavBadge(data.unread_total);
+            } else {
+                syncInboxNavBadge();
             }
 
-            if (typeof data.total === 'number') {
+            // Keep pagination cursor if user already loaded older pages.
+            // Only adopt a fresh page-1 cursor when we still have no older pages loaded.
+            const loadedOlderPages = visibleThreadCount() > threads.length;
+            if (!loadedOlderPages) {
+                rememberThreadPagination({
+                    cursor: data.next_cursor || '',
+                    hasMore: Boolean(data.has_more),
+                    total: data.total,
+                });
+            } else if (typeof data.total === 'number') {
                 threadsTotal = data.total;
             }
 
-            const applyUnreadTotal = () => {
-                if (typeof data.unread_total === 'number') {
-                    setInboxNavBadge(data.unread_total);
-                } else {
-                    syncInboxNavBadge();
-                }
-            };
-
-            const alreadyLoadedMore = threadsAppended || visibleThreadCount(list) > threads.length;
-
-            if (alreadyLoadedMore) {
-                // Keep paginated rows. Poll must never wipe a long campaign list back to page 1.
-                threadsAppended = true;
-                upsertFirstPageThreads(list, threads);
-                applyUnreadTotal();
-                syncThreadsLoadMoreButton(list);
-                return;
-            }
-
-            setThreadsCursorState({
-                cursor: data.next_cursor || '',
-                hasMore: Boolean(data.has_more),
-            });
-            threadsAppended = false;
-            autoFillPasses = 0;
-
             if (threads.length === 0) {
-                if (!list.querySelector('[data-thread-uuid]')) {
-                    list.innerHTML = '<div class="flex flex-col items-center gap-1 p-6 text-center" data-inbox-thread-empty><p class="text-sm text-text-body/70">No conversations in this date range.</p><p class="text-xs text-text-body/50">Try a longer date range in the filters above.</p></div>';
+                if (visibleThreadCount() === 0 && threadList) {
+                    threadList.innerHTML =
+                        '<div class="flex flex-col items-center gap-1 p-6 text-center" data-inbox-thread-empty><p class="text-sm text-text-body/70">No conversations in this date range.</p><p class="text-xs text-text-body/50">Try a longer date range in the filters above.</p></div>';
                 }
-                applyUnreadTotal();
-                syncThreadsLoadMoreButton(list);
+                syncThreadsLoadMoreButton();
                 return;
             }
 
-            const selectedUuid = inboxSelectedConversationUuid();
-            // Atomic rebuild - moving rows one-by-one into a fragment made the
-            // open chat visibly climb to the top before settling.
-            const seen = new Set();
-            const html = [];
-
-            threads.forEach((thread) => {
-                if (!thread?.uuid || seen.has(thread.uuid) || !threadHasIdentity(thread)) {
-                    return;
-                }
-                seen.add(thread.uuid);
-                html.push(buildThreadRowHtml(thread, selectedUuid));
-                rememberThreadUnread(thread, { notify: true });
-                maybeRefreshOpenChat(thread);
-            });
-
-            if (html.length === 0) {
-                list.innerHTML = '<div class="flex flex-col items-center gap-1 p-6 text-center" data-inbox-thread-empty><p class="text-sm text-text-body/70">No conversations in this date range.</p><p class="text-xs text-text-body/50">Try a longer date range in the filters above.</p></div>';
-                applyUnreadTotal();
-                syncThreadsLoadMoreButton(list);
-                return;
-            }
-
-            const prevScroll = list.scrollTop;
-            list.innerHTML = html.join('');
-            list.scrollTop = prevScroll;
-            applyUnreadTotal();
-            syncThreadsLoadMoreButton(list);
+            upsertFirstPageThreads(threads);
+            syncThreadsLoadMoreButton();
             await fillThreadsIfNeeded(MAX_AUTO_FILL_PASSES);
         } catch {
             // Ignore transient poll errors.
@@ -2624,8 +2576,7 @@ function initInboxRealtime() {
         allowAutoFill = false,
         maxPasses = MAX_AUTO_FILL_PASSES,
     } = {}) => {
-        const state = getThreadsCursorState();
-        if (!state.hasMore || !state.cursor || loadingMoreThreads) {
+        if (!threadsHasMore || !threadsCursor || loadingMoreThreads) {
             syncThreadsLoadMoreButton();
             return;
         }
@@ -2635,7 +2586,7 @@ function initInboxRealtime() {
 
         try {
             const params = new URLSearchParams(window.location.search);
-            params.set('cursor', state.cursor);
+            params.set('cursor', threadsCursor);
             const response = await fetch(`${threadsUrl}?${params.toString()}`, {
                 headers: { Accept: 'application/json' },
                 credentials: 'same-origin',
@@ -2647,8 +2598,7 @@ function initInboxRealtime() {
 
             const data = await response.json();
             const threads = Array.isArray(data.items) ? data.items : [];
-            const list = document.querySelector('[data-inbox-thread-list]');
-            if (!list) {
+            if (!threadList) {
                 return;
             }
 
@@ -2658,28 +2608,23 @@ function initInboxRealtime() {
 
             const selectedUuid = inboxSelectedConversationUuid();
             const existing = new Set(
-                [...list.querySelectorAll('[data-thread-uuid]')].map((el) => el.dataset.threadUuid),
+                [...threadList.querySelectorAll('[data-thread-uuid]')].map((el) => el.dataset.threadUuid),
             );
-            const button = list.querySelector('[data-inbox-threads-load-more]');
 
             threads.forEach((thread) => {
                 if (!thread?.uuid || existing.has(thread.uuid) || !threadHasIdentity(thread)) {
                     return;
                 }
 
-                if (button) {
-                    button.insertAdjacentHTML('beforebegin', buildThreadRowHtml(thread, selectedUuid));
-                } else {
-                    list.insertAdjacentHTML('beforeend', buildThreadRowHtml(thread, selectedUuid));
-                }
+                threadList.insertAdjacentHTML('beforeend', buildThreadRowHtml(thread, selectedUuid));
                 existing.add(thread.uuid);
             });
 
-            setThreadsCursorState({
+            rememberThreadPagination({
                 cursor: data.next_cursor || '',
                 hasMore: Boolean(data.has_more),
+                total: data.total,
             });
-            threadsAppended = true;
         } catch {
             // Ignore transient load-more errors.
         } finally {
@@ -2692,7 +2637,11 @@ function initInboxRealtime() {
         }
     };
 
-    const threadList = document.querySelector('[data-inbox-thread-list]');
+    loadMoreButton?.addEventListener('click', () => {
+        autoFillPasses = 0;
+        loadMoreThreads({ allowAutoFill: true, maxPasses: MAX_SCROLL_FILL_PASSES });
+    });
+
     threadList?.addEventListener('scroll', () => {
         if (!threadList) {
             return;
@@ -2706,9 +2655,8 @@ function initInboxRealtime() {
     });
 
     window.__inboxResetThreadsPagination = () => {
-        threadsAppended = false;
         autoFillPasses = 0;
-        threadsTotal = null;
+        // Search/filter owns the next cursor via __inboxSetThreadsTotal + API response.
     };
 
     window.__inboxSyncThreadsLoadMore = () => {
@@ -2722,10 +2670,17 @@ function initInboxRealtime() {
         syncThreadsCountLabel();
     };
 
-    // Seed button from Blade cursor state, then catch up via poll/auto-fill.
-    syncThreadsLoadMoreButton(threadList);
+    window.__inboxRememberThreadPagination = (payload = {}) => {
+        rememberThreadPagination(payload);
+        syncThreadsLoadMoreButton();
+    };
 
-    // Immediate catch-up, then legacy-like list polling.
+    // Seed from Blade, then soft catch-up (no wipe).
+    rememberThreadPagination({
+        cursor: threadsCursor,
+        hasMore: threadsHasMore,
+    });
+    syncThreadsLoadMoreButton();
     refreshThreadList();
     window.setInterval(refreshThreadList, listPollMs);
 }
@@ -5272,11 +5227,12 @@ function initInboxSearch() {
 
             const data = await response.json();
             renderThreads(data.items || []);
-            setThreadsCursorState({
+            window.__inboxResetThreadsPagination?.();
+            window.__inboxRememberThreadPagination?.({
                 cursor: data.next_cursor || '',
                 hasMore: Boolean(data.has_more),
+                total: data.total,
             });
-            window.__inboxResetThreadsPagination?.();
             window.__inboxSetThreadsTotal?.(data.total);
             window.__inboxSyncThreadsLoadMore?.();
 
