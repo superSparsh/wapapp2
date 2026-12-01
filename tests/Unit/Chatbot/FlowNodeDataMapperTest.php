@@ -177,18 +177,20 @@ class FlowNodeDataMapperTest extends TestCase
     }
 
     #[Test]
-    public function it_dedupes_stale_quick_reply_edges_keeping_last_wire(): void
+    public function it_keeps_fan_out_edges_and_drops_only_exact_duplicates(): void
     {
         $result = $this->mapper->prepareForStorage([
             'nodes' => [
                 ['id' => 'welcome', 'type' => 'welcomeMessage', 'data' => []],
-                ['id' => 'old_next', 'type' => 'welcomeMessage', 'data' => []],
-                ['id' => 'yes', 'type' => 'welcomeMessage', 'data' => []],
+                ['id' => 'msg_a', 'type' => 'welcomeMessage', 'data' => []],
+                ['id' => 'msg_b', 'type' => 'welcomeMessage', 'data' => []],
             ],
             'edges' => [
-                ['id' => 'e1', 'source' => 'welcome', 'target' => 'old_next', 'sourceHandle' => 'reply-0'],
-                ['id' => 'e2', 'source' => 'welcome', 'target' => 'yes', 'sourceHandle' => 'reply-0'],
-                ['id' => 'e3', 'source' => 'welcome', 'target' => 'old_next', 'sourceHandle' => 'default'],
+                ['id' => 'e1', 'source' => 'welcome', 'target' => 'msg_a', 'sourceHandle' => 'reply-0'],
+                ['id' => 'e2', 'source' => 'welcome', 'target' => 'msg_b', 'sourceHandle' => 'reply-0'],
+                ['id' => 'e3', 'source' => 'welcome', 'target' => 'msg_a', 'sourceHandle' => 'reply-0'], // exact dup
+                ['id' => 'e4', 'source' => 'welcome', 'target' => 'msg_a', 'sourceHandle' => 'default'],
+                ['id' => 'e5', 'source' => 'welcome', 'target' => 'msg_b', 'sourceHandle' => 'default'],
             ],
         ]);
 
@@ -196,9 +198,14 @@ class FlowNodeDataMapperTest extends TestCase
             $result['edges'],
             fn (array $edge): bool => ($edge['sourceHandle'] ?? '') === 'reply-0'
         ));
+        $defaultEdges = array_values(array_filter(
+            $result['edges'],
+            fn (array $edge): bool => ($edge['sourceHandle'] ?? '') === 'default'
+        ));
 
-        $this->assertCount(1, $replyEdges);
-        $this->assertSame('yes', $replyEdges[0]['target']);
-        $this->assertCount(2, $result['edges']);
+        $this->assertCount(2, $replyEdges);
+        $this->assertSame(['msg_a', 'msg_b'], array_column($replyEdges, 'target'));
+        $this->assertCount(2, $defaultEdges);
+        $this->assertCount(4, $result['edges']);
     }
 }

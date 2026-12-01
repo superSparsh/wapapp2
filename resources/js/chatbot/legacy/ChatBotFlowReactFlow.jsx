@@ -5953,7 +5953,11 @@ const ChatBotFlowReactFlow = () => {
       // Prefer React state node.data (latest module config) over RF internal
       // snapshot, which can lag behind setNodes after drawer Save.
       const instanceNodes = reactFlowInstance?.getNodes?.() ?? [];
-      const instanceEdges = reactFlowInstance?.getEdges?.() ?? edges;
+      const instanceEdges = reactFlowInstance?.getEdges?.() ?? [];
+      // Prefer whichever edge list is richer so multi-target wires are not dropped
+      // when the RF instance snapshot briefly lags React state (or vice versa).
+      const edgesForSave =
+        instanceEdges.length >= edges.length ? instanceEdges : edges;
       const stateById = new Map(nodes.map((node) => [node.id, node]));
       const mergedNodes = (instanceNodes.length > 0 ? instanceNodes : nodes).map(
         (node) => {
@@ -5991,7 +5995,7 @@ const ChatBotFlowReactFlow = () => {
 
       const flowData = {
         nodes: mergedNodes,
-        edges: (instanceEdges.length > 0 ? instanceEdges : edges).map((edge) => ({
+        edges: edgesForSave.map((edge) => ({
           id: edge.id,
           source: edge.source,
           target: edge.target,

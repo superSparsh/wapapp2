@@ -145,7 +145,7 @@ class FlowDataNormalizerTest extends TestCase
         $this->assertSame('closed', $result['bh']['outputs']['closed']['connections'][0]['node']);
     }
 
-    public function test_exclusive_branch_handles_keep_last_edge_only(): void
+    public function test_branch_handles_keep_fan_out_targets_in_edge_order(): void
     {
         $flow = ChatbotFlow::factory()->create([
             'exported_data' => [
@@ -158,6 +158,7 @@ class FlowDataNormalizerTest extends TestCase
                 'edges' => [
                     ['id' => 'e_old_yes', 'source' => 'welcome', 'target' => 'old_next', 'sourceHandle' => 'reply-0'],
                     ['id' => 'e_new_yes', 'source' => 'welcome', 'target' => 'yes_branch', 'sourceHandle' => 'reply-0'],
+                    ['id' => 'e_dup_yes', 'source' => 'welcome', 'target' => 'yes_branch', 'sourceHandle' => 'reply-0'],
                     ['id' => 'e_old_no', 'source' => 'welcome', 'target' => 'old_next', 'sourceHandle' => 'reply-1'],
                     ['id' => 'e_new_no', 'source' => 'welcome', 'target' => 'no_branch', 'sourceHandle' => 'reply-1'],
                 ],
@@ -167,11 +168,11 @@ class FlowDataNormalizerTest extends TestCase
         $result = $this->normalizer->normalize($flow, bypassCache: true);
 
         $this->assertSame(
-            [['node' => 'yes_branch']],
+            [['node' => 'old_next'], ['node' => 'yes_branch']],
             $result['welcome']['outputs']['reply-0']['connections']
         );
         $this->assertSame(
-            [['node' => 'no_branch']],
+            [['node' => 'old_next'], ['node' => 'no_branch']],
             $result['welcome']['outputs']['reply-1']['connections']
         );
     }

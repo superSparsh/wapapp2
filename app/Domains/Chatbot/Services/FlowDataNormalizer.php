@@ -270,14 +270,15 @@ class FlowDataNormalizer
                 continue;
             }
 
-            // Branch handles (quick-reply / buttons / list / carousel): last edge wins.
-            // Rebuilds leave stale edges when the canvas reconnects without deleting the old wire,
-            // and nextNodeIdFromHandle used to keep routing to connections[0] (the old node).
-            if ($this->isExclusiveBranchHandle($handle)) {
-                $outputs[$handle]['connections'] = [['node' => $target]];
-            } else {
-                $outputs[$handle]['connections'][] = ['node' => $target];
+            // Fan-out allowed: same handle → many targets (engine multi-sends in order).
+            // Skip exact duplicate target on the same handle.
+            foreach ($outputs[$handle]['connections'] as $existing) {
+                if ((string) ($existing['node'] ?? '') === $target) {
+                    continue 2;
+                }
             }
+
+            $outputs[$handle]['connections'][] = ['node' => $target];
         }
 
         if ($outputs === []) {
@@ -285,16 +286,5 @@ class FlowDataNormalizer
         }
 
         return $outputs;
-    }
-
-    private function isExclusiveBranchHandle(string $handle): bool
-    {
-        $handle = strtolower(trim($handle));
-
-        return str_starts_with($handle, 'reply-')
-            || str_starts_with($handle, 'reply_')
-            || str_starts_with($handle, 'button-')
-            || str_starts_with($handle, 'interactive-')
-            || str_starts_with($handle, 'carousel-');
     }
 }
