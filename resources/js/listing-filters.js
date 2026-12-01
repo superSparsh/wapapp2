@@ -1,5 +1,5 @@
 /**
- * Shared listing page filters: sort, live search, filter auto-submit.
+ * Shared listing page filters: sort, explicit search, filter auto-submit.
  */
 
 function syncSortFields(form) {
@@ -81,58 +81,56 @@ function bindSearchInput(input) {
         return;
     }
 
-    // Default live search (as-you-type) unless explicitly disabled with 0.
-    const rawDebounce = input.dataset.listingSearchDebounce;
-    const debounceMs = rawDebounce === undefined || rawDebounce === ''
-        ? 350
-        : Math.max(0, Number(rawDebounce));
-
-    let timer = null;
-
-    const cancelPending = () => {
-        window.clearTimeout(timer);
-        timer = null;
-    };
-
-    const queueSubmit = (immediate = false) => {
-        cancelPending();
-
-        if (immediate || debounceMs === 0) {
-            submitListingForm(form);
-            return;
-        }
-
-        timer = window.setTimeout(() => {
-            timer = null;
-            submitListingForm(form);
-        }, debounceMs);
-    };
-
+    // Explicit search only (Enter / Search button / native clear).
+    // As-you-type submit reloads the page and steals focus mid-typing.
     input.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter') {
             return;
         }
 
         event.preventDefault();
-        queueSubmit(true);
+        submitListingForm(form);
     });
 
-    input.addEventListener('input', () => {
-        // Clearing the box should reset results immediately.
+    // Native type=search clear (x) button should reset results.
+    input.addEventListener('search', () => {
         if (input.value.trim() === '') {
-            queueSubmit(true);
+            submitListingForm(form);
+        }
+    });
+}
+
+function bindSearchSubmitButtons() {
+    document.querySelectorAll('[data-listing-search-submit]').forEach((button) => {
+        if (!(button instanceof HTMLElement) || button.dataset.listingSearchSubmitBound) {
             return;
         }
 
-        queueSubmit(false);
-    });
+        button.dataset.listingSearchSubmitBound = '1';
 
-    // Native type=search clear (x) button.
-    input.addEventListener('search', () => {
-        if (input.value.trim() === '') {
-            queueSubmit(true);
-        }
+        button.addEventListener('click', (event) => {
+            event.preventDefault();
+            const form = button.closest('form');
+            if (form) {
+                submitListingForm(form);
+            }
+        });
     });
+}
+
+function restoreSearchFocus() {
+    const input = document.querySelector('[data-listing-search-enter][data-listing-search-autofocus="1"]');
+    if (!(input instanceof HTMLInputElement)) {
+        return;
+    }
+
+    input.focus({ preventScroll: true });
+    const length = input.value.length;
+    try {
+        input.setSelectionRange(length, length);
+    } catch {
+        // Some input types may not support setSelectionRange.
+    }
 }
 
 export function initListingFilters() {
@@ -186,6 +184,9 @@ export function initListingFilters() {
     document.querySelectorAll('[data-listing-search-enter]').forEach((input) => {
         bindSearchInput(input);
     });
+
+    bindSearchSubmitButtons();
+    restoreSearchFocus();
 }
 
 export function applyServerFieldErrors(errors = {}) {

@@ -71,17 +71,31 @@
         </div>
       @endif
 
-      <div class="flex min-w-0 w-full items-center gap-2 rounded-lg border border-border bg-elevated px-3 py-2.5 sm:w-[220px] sm:shrink-0 sm:border-0 sm:px-2.5 sm:py-2" data-listing-search>
-        <img src="{{ asset('images/automation/search.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
-        <input
-          type="search"
-          name="{{ $searchName }}"
-          value="{{ $searchValue }}"
-          placeholder="{{ $searchPlaceholder }}"
-          @if ($searchOnEnter) data-listing-search-enter data-listing-search-debounce="350" @endif
-          autocomplete="off"
-          class="min-w-0 flex-1 bg-transparent text-sm font-medium leading-[1.4] text-text-body placeholder:text-text-body/60 focus:outline-none"
-        >
+      <div class="flex min-w-0 w-full items-center gap-2 sm:w-auto sm:shrink-0" data-listing-search>
+        <div class="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-elevated px-3 py-2.5 sm:w-[220px] sm:flex-none sm:border-0 sm:px-2.5 sm:py-2">
+          <img src="{{ asset('images/automation/search.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
+          <input
+            type="search"
+            name="{{ $searchName }}"
+            value="{{ $searchValue }}"
+            placeholder="{{ $searchPlaceholder }}"
+            @if ($searchOnEnter)
+              data-listing-search-enter
+              @if (filled($searchValue)) data-listing-search-autofocus="1" @endif
+            @endif
+            autocomplete="off"
+            class="min-w-0 flex-1 bg-transparent text-sm font-medium leading-[1.4] text-text-body placeholder:text-text-body/60 focus:outline-none"
+          >
+        </div>
+        @if ($searchOnEnter)
+          <button
+            type="button"
+            data-listing-search-submit
+            class="shrink-0 rounded-lg bg-green-500 px-3 py-2.5 text-xs font-semibold text-white hover:bg-green-600 sm:px-3.5 sm:text-sm"
+          >
+            Search
+          </button>
+        @endif
       </div>
     </div>
 
