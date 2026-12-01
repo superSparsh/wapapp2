@@ -33,7 +33,7 @@ Route::post('/forms/onboarding', [FormsOnboardingController::class, 'store'])
     ->name('api.forms.onboarding');
 
 Route::prefix('v1')
-    ->middleware(AuthenticateApiToken::class)
+    ->middleware([AuthenticateApiToken::class, 'throttle:partner-api'])
     ->group(function (): void {
         // Auth
         Route::post('/login-token', [LoginTokenApiController::class, 'store']);

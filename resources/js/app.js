@@ -1524,8 +1524,12 @@ function upsertThreadRow(thread, { notify = true, bump = false } = {}) {
         }
 
         // Only bump on real activity (new message) - not on mark-read / poll merges.
+        // Keep the list viewport stable so clicking/opening a chat doesn't yank scroll.
         if (bump && list.firstElementChild !== row) {
+            const previousOffset = row.offsetTop;
+            const previousScroll = list.scrollTop;
             list.insertBefore(row, list.firstElementChild);
+            list.scrollTop = Math.max(0, previousScroll + (row.offsetTop - previousOffset));
         }
     }
 
@@ -1533,7 +1537,8 @@ function upsertThreadRow(thread, { notify = true, bump = false } = {}) {
         rememberThreadUnread(thread, { notify });
     }
 
-    maybeRefreshOpenChat(thread);
+    // Do NOT call maybeRefreshOpenChat here — poll/upsert was reloading the open
+    // chat and jumping the message panel. Open chat has its own message poll.
 
     return row;
 }
@@ -2055,11 +2060,37 @@ function fillMessageBubble(bubble, message) {
     }
 
     if (messageType === 'audio' && mediaUrl) {
+        const wrap = document.createElement('div');
+        wrap.className = 'flex w-full min-w-[220px] flex-col gap-1';
+
         const audio = document.createElement('audio');
-        audio.src = mediaUrl;
         audio.controls = true;
+        audio.preload = 'metadata';
         audio.className = 'w-full';
-        bubble.appendChild(audio);
+        audio.dataset.inboxAudio = '';
+
+        const ogg = document.createElement('source');
+        ogg.src = mediaUrl;
+        ogg.type = 'audio/ogg';
+        audio.appendChild(ogg);
+
+        const mp3 = document.createElement('source');
+        mp3.src = mediaUrl;
+        mp3.type = 'audio/mpeg';
+        audio.appendChild(mp3);
+
+        wrap.appendChild(audio);
+
+        const download = document.createElement('a');
+        download.href = mediaUrl;
+        download.target = '_blank';
+        download.rel = 'noopener';
+        download.setAttribute('download', '');
+        download.className = 'text-[11px] font-medium text-green-700 underline';
+        download.textContent = fileName || 'Download voice message';
+        wrap.appendChild(download);
+
+        bubble.appendChild(wrap);
         appendInboxMessageMeta(bubble, message);
         return;
     }
@@ -2482,7 +2513,6 @@ function initInboxRealtime() {
             } else {
                 threadList.insertAdjacentHTML('afterbegin', buildThreadRowHtml(thread, selectedUuid));
                 rememberThreadUnread(thread, { notify: true });
-                maybeRefreshOpenChat(thread);
             }
         });
     };
@@ -2638,6 +2668,39 @@ function initInboxRealtime() {
         hasLoadedOlderPages = false;
         syncThreadsLoadMoreButton();
     };
+
+    // Keep list scroll across chat navigations (full page loads).
+    const THREAD_SCROLL_KEY = 'inbox_thread_list_scroll';
+    try {
+        const savedScroll = Number(sessionStorage.getItem(THREAD_SCROLL_KEY) || '');
+        if (threadList && Number.isFinite(savedScroll) && savedScroll > 0) {
+            threadList.scrollTop = savedScroll;
+        }
+    } catch {
+        // sessionStorage may be blocked.
+    }
+
+    threadList?.addEventListener(
+        'scroll',
+        () => {
+            try {
+                sessionStorage.setItem(THREAD_SCROLL_KEY, String(threadList.scrollTop || 0));
+            } catch {
+                // ignore
+            }
+        },
+        { passive: true },
+    );
+
+    threadList?.querySelectorAll('[data-thread-uuid]').forEach((row) => {
+        row.addEventListener('click', () => {
+            try {
+                sessionStorage.setItem(THREAD_SCROLL_KEY, String(threadList.scrollTop || 0));
+            } catch {
+                // ignore
+            }
+        });
+    });
 
     // Seed from Blade, then soft catch-up (no wipe).
     rememberThreadPagination({

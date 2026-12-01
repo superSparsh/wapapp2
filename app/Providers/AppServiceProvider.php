@@ -19,9 +19,12 @@ use App\Observers\WhatsappLineObserver;
 use App\View\Composers\AdminHeaderComposer;
 use App\View\Composers\HeaderComposer;
 use App\View\Composers\SidebarComposer;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -56,6 +59,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->configureRateLimiting();
+
         if ($this->app->environment('production') || str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');
         }
@@ -127,5 +132,65 @@ class AppServiceProvider extends ServiceProvider
                 //
             }
         });
+    }
+
+    /**
+     * Named limiters used by routes/mobile.php + default api middleware.
+     */
+    private function configureRateLimiting(): void
+    {
+        // Default `throttle:api` (api middleware group). Key by bearer token when present
+        // so mobile polls aren't shared across all users on the same NAT IP.
+        RateLimiter::for('api', function (Request $request) {
+            $perMinute = max(30, (int) config('mobile_api.rate_limits.api_per_minute', 120));
+
+            return Limit::perMinute($perMinute)->by($this->rateLimitKey($request, 'api'));
+        });
+
+        RateLimiter::for('mobile-auth', function (Request $request) {
+            $perMinute = max(5, (int) config('mobile_api.rate_limits.auth_per_minute', 15));
+
+            return Limit::perMinute($perMinute)->by('mobile-auth:'.$request->ip());
+        });
+
+        RateLimiter::for('mobile-api', function (Request $request) {
+            $perMinute = max(30, (int) config('mobile_api.rate_limits.api_per_minute', 120));
+
+            return Limit::perMinute($perMinute)->by($this->rateLimitKey($request, 'mobile-api'));
+        });
+
+        RateLimiter::for('mobile-send', function (Request $request) {
+            $perMinute = max(5, (int) config('mobile_api.rate_limits.send_per_minute', 30));
+
+            return Limit::perMinute($perMinute)->by($this->rateLimitKey($request, 'mobile-send'));
+        });
+
+        RateLimiter::for('partner-api', function (Request $request) {
+            $perMinute = max(10, (int) config('mobile_api.rate_limits.partner_per_minute', 60));
+
+            return Limit::perMinute($perMinute)->by($this->rateLimitKey($request, 'partner-api'));
+        });
+    }
+
+    private function rateLimitKey(Request $request, string $bucket): string
+    {
+        $userId = $request->user()?->getAuthIdentifier();
+        if ($userId !== null && $userId !== '') {
+            return $bucket.':user:'.$userId;
+        }
+
+        $token = $request->bearerToken();
+        if (is_string($token) && $token !== '') {
+            return $bucket.':token:'.hash('xxh3', $token);
+        }
+
+        $apiToken = $request->header('X-Api-Token')
+            ?? $request->input('api_token')
+            ?? $request->input('api-token');
+        if (is_string($apiToken) && $apiToken !== '') {
+            return $bucket.':api_token:'.hash('xxh3', $apiToken);
+        }
+
+        return $bucket.':ip:'.$request->ip();
     }
 }

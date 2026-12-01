@@ -33,6 +33,7 @@ use App\Models\WhatsappLine;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MobileInboxController extends Controller
@@ -59,7 +60,7 @@ class MobileInboxController extends Controller
      * GET /mobile/inbox/media/{path}
      * JWT-auth media stream (web /inbox/media requires session cookies).
      */
-    public function showMedia(string $path): StreamedResponse
+    public function showMedia(string $path): SymfonyResponse
     {
         return $this->mediaService->stream($path);
     }
@@ -137,7 +138,9 @@ class MobileInboxController extends Controller
     {
         // Legacy leftDataForOpen shape: data is a Map with nested `data` list.
         // Flutter parses `response['data']` as Map — a top-level List crashes the app.
-        $limit = min(100, max(1, $request->integer('per_page') ?: 20));
+        $maxPerPage = max(1, (int) config('inbox.max_threads_per_page', 500));
+        $defaultPerPage = max(1, (int) config('inbox.threads_per_page', 250));
+        $limit = min($maxPerPage, max(1, $request->integer('per_page') ?: $defaultPerPage));
         $rows = $this->conversationQuery($request)->limit($limit + 1)->get();
         $hasMore = $rows->count() > $limit;
         if ($hasMore) {
@@ -1255,7 +1258,9 @@ class MobileInboxController extends Controller
     private function paginatedConversationPayload(Request $request, bool $unreadOnly): array
     {
         $page = max(1, $request->integer('page') ?: 1);
-        $perPage = min(50, max(1, $request->integer('per_page') ?: 20));
+        $maxPerPage = max(1, (int) config('inbox.max_threads_per_page', 500));
+        $defaultPerPage = max(1, (int) config('inbox.threads_per_page', 250));
+        $perPage = min($maxPerPage, max(1, $request->integer('per_page') ?: $defaultPerPage));
 
         $paginator = $this->conversationQuery($request, $unreadOnly)
             ->paginate($perPage, ['*'], 'page', $page);

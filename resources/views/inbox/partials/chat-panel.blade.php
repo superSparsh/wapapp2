@@ -241,7 +241,15 @@
               <div>{{ $body }}</div>
             @endif
           @elseif ($messageType === 'audio' && $mediaUrl)
-            <audio src="{{ $mediaUrl }}" controls class="w-full"></audio>
+            <div class="flex w-full min-w-[220px] flex-col gap-1">
+              <audio controls preload="metadata" class="w-full" data-inbox-audio>
+                <source src="{{ $mediaUrl }}" type="audio/ogg">
+                <source src="{{ $mediaUrl }}" type="audio/mpeg">
+              </audio>
+              <a href="{{ $mediaUrl }}" target="_blank" rel="noopener" download class="text-[11px] font-medium text-green-700 underline">
+                {{ $fileName ?: 'Download voice message' }}
+              </a>
+            </div>
           @elseif ($messageType === 'document' && $mediaUrl)
             <a href="{{ $mediaUrl }}" target="_blank" rel="noopener" class="font-semibold text-green-700 underline">
               {{ $fileName ?: 'Download document' }}

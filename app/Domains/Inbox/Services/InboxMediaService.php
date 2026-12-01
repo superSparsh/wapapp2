@@ -11,7 +11,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Inbox media lives on the tenant public disk.
@@ -197,7 +197,12 @@ class InboxMediaService
         return $raw;
     }
 
-    public function stream(string $path): StreamedResponse
+    /**
+     * Stream inbox media with a real MIME type + byte ranges.
+     * WhatsApp voice notes are usually .ogg/opus; wrong MIME (octet-stream)
+     * or missing Accept-Ranges makes browser <audio> refuse to play.
+     *
+    public function stream(string $path): SymfonyResponse
     {
         $path = $this->normalizePath($path);
         $disk = Storage::disk((string) config('whatsapp.media.disk', 'public'));
@@ -206,7 +211,20 @@ class InboxMediaService
             abort(404);
         }
 
-        $mime = (string) ($disk->mimeType($path) ?: 'application/octet-stream');
+        $mime = $this->resolveStreamMime($disk, $path);
+        $filename = basename($path);
+
+        // Local disks get Range support via BinaryFileResponse (needed for audio seeking/play).
+        try {
+            return $disk->response($path, $filename, [
+                'Content-Type' => $mime,
+                'Content-Disposition' => 'inline; filename="'.$filename.'"',
+                'Accept-Ranges' => 'bytes',
+                'Cache-Control' => 'private, max-age=3600',
+            ]);
+        } catch (\Throwable) {
+            // Remote disks may not support response(); fall back to a plain stream.
+        }
 
         return response()->stream(function () use ($disk, $path): void {
             $stream = $disk->readStream($path);
@@ -218,9 +236,50 @@ class InboxMediaService
             fclose($stream);
         }, 200, [
             'Content-Type' => $mime,
-            'Content-Disposition' => 'inline; filename="'.basename($path).'"',
+            'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Accept-Ranges' => 'bytes',
             'Cache-Control' => 'private, max-age=3600',
         ]);
+    }
+
+    /**
+     * @param  \Illuminate\Contracts\Filesystem\Filesystem  $disk
+     */
+    private function resolveStreamMime(mixed $disk, string $path): string
+    {
+        $mime = '';
+        try {
+            $mime = trim((string) ($disk->mimeType($path) ?: ''));
+        } catch (\Throwable) {
+            $mime = '';
+        }
+
+        if ($mime !== '' && $mime !== 'application/octet-stream' && $mime !== 'inode/x-empty') {
+            // WhatsApp voice notes often need the codecs hint for Chromium.
+            if (in_array($mime, ['audio/ogg', 'audio/opus'], true)) {
+                return 'audio/ogg; codecs=opus';
+            }
+
+            return $mime;
+        }
+
+        $ext = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+
+        return match ($ext) {
+            'ogg', 'opus' => 'audio/ogg; codecs=opus',
+            'mp3' => 'audio/mpeg',
+            'm4a', 'aac' => 'audio/mp4',
+            'amr' => 'audio/amr',
+            'webm' => 'audio/webm',
+            'wav' => 'audio/wav',
+            'mp4', 'm4v' => 'video/mp4',
+            'jpg', 'jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            'gif' => 'image/gif',
+            'pdf' => 'application/pdf',
+            default => $mime !== '' ? $mime : 'application/octet-stream',
+        };
     }
 
     public function normalizePath(string $path): string

@@ -85,7 +85,7 @@ class InboxController extends Controller
         return $adapter->sendMedia($request, $conversation);
     }
 
-    public function showMedia(string $path, \App\Domains\Inbox\Services\InboxMediaService $mediaService): StreamedResponse
+    public function showMedia(string $path, \App\Domains\Inbox\Services\InboxMediaService $mediaService): \Symfony\Component\HttpFoundation\Response
     {
         return $mediaService->stream($path);
     }
