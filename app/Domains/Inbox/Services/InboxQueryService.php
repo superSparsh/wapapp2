@@ -37,8 +37,8 @@ class InboxQueryService
         ?string $scope = null,
         ?array $assigneeFilter = null,
     ): array {
-        // Campaign dumps can be thousands of threads; keep pages modest but allow 100.
-        $limit = max(1, min(100, $limit ?? (int) config('inbox.threads_per_page', 50)));
+        $maxPerPage = max(1, (int) config('inbox.max_threads_per_page', 500));
+        $limit = max(1, min($maxPerPage, $limit ?? (int) config('inbox.threads_per_page', 250)));
         $lookbackDays = $this->normalizeLookbackDays($lookbackDays);
         $since = now()->subDays($lookbackDays);
 
