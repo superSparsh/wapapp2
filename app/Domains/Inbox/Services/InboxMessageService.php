@@ -104,6 +104,20 @@ class InboxMessageService
                         break;
                     }
                 }
+                if (! isset($metadata['media_url'])) {
+                    foreach (['video', 'image', 'audio', 'document', 'sticker'] as $nestedKey) {
+                        if (! is_array($raw[$nestedKey] ?? null)) {
+                            continue;
+                        }
+                        foreach (['link', 'url', 'media_url'] as $key) {
+                            $nested = $raw[$nestedKey][$key] ?? null;
+                            if (is_string($nested) && trim($nested) !== '') {
+                                $metadata['media_url'] = trim($nested);
+                                break 2;
+                            }
+                        }
+                    }
+                }
             }
             if ($fileName === null || $fileName === '') {
                 foreach (['fileName', 'filename', 'file_name'] as $key) {
@@ -239,7 +253,7 @@ class InboxMessageService
 
             $tenantId = trim((string) (tenant('id') ?? ''));
             if ($tenantId !== '') {
-                StoreInboundMediaJob::dispatch($tenantId, (int) $message->id);
+                StoreInboundMediaJob::dispatch($tenantId, (int) $message->id)->afterResponse();
             }
 
             return false;

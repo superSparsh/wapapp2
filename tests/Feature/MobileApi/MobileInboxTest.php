@@ -260,6 +260,143 @@ class MobileInboxTest extends TestCase
         $this->assertSame('Customer hello', $sub->json('data.conversations.0.msg'));
     }
 
+    public function test_inbound_audio_returns_local_mobile_media_url_and_streams(): void
+    {
+        \Illuminate\Support\Facades\Http::fake([
+            'https://cdn.example.com/*' => \Illuminate\Support\Facades\Http::response('ogg-audio-bytes', 200, [
+                'Content-Type' => 'audio/ogg',
+            ]),
+        ]);
+
+        tenancy()->initialize($this->testTenant);
+
+        $disk = (string) config('whatsapp.media.disk', 'public');
+        \Illuminate\Support\Facades\Storage::fake($disk);
+
+        $contact = Contact::factory()->create(['name' => 'Voice User', 'phone' => '918888888803']);
+        $conversation = Conversation::factory()->create([
+            'whatsapp_line_id' => $this->testLine->id,
+            'contact_id' => $contact->id,
+            'contact_phone' => $contact->phone,
+            'line_phone' => $this->testLine->phone,
+            'contact_name' => $contact->name,
+            'last_message_at' => now(),
+        ]);
+
+        // Remote-only metadata — opening chat must download a lifetime local copy for the app.
+        Message::query()->create([
+            'conversation_id' => $conversation->id,
+            'body' => '[AUDIO message]',
+            'direction' => MessageDirection::Inbound,
+            'message_type' => MessageType::Audio,
+            'status' => MessageStatus::Delivered,
+            'metadata' => [
+                'media_url' => 'https://cdn.example.com/voice.ogg',
+                'file_name' => 'voice.ogg',
+                'file_type' => 'audio/ogg; codecs=opus',
+                'raw_message' => [
+                    'url' => 'https://cdn.example.com/voice.ogg',
+                    'filename' => 'voice.ogg',
+                    'mimeType' => 'audio/ogg; codecs=opus',
+                ],
+            ],
+        ]);
+
+        $conversationId = (int) $conversation->id;
+        tenancy()->end();
+
+        $open = $this->withToken($this->accessToken)
+            ->getJson('/api/v1/mobile/inbox/conversation?whatsapp_number=919999999999&conversation_id='.$conversationId)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $msg = $open->json('data.msgs.0');
+        $this->assertSame('audio', $msg['message_type']);
+        $this->assertSame('frnd', $msg['type']);
+        $this->assertNotEmpty($msg['media_url']);
+        $this->assertStringContainsString('/api/v1/mobile/inbox/media/inbox/inbound/', $msg['media_url']);
+        $this->assertStringContainsString('access_token=', $msg['media_url']);
+        $this->assertStringContainsString('audio/ogg', (string) ($msg['mime'] ?? $msg['media_type'] ?? ''));
+        $this->assertStringNotContainsString('cdn.example.com', $msg['media_url']);
+
+        // Native players load media_url without Authorization header — query token must work.
+        $streamPath = parse_url($msg['media_url'], PHP_URL_PATH);
+        parse_str((string) parse_url($msg['media_url'], PHP_URL_QUERY), $query);
+        $this->assertNotEmpty($query['access_token'] ?? null);
+
+        $this->get($streamPath.'?access_token='.rawurlencode((string) $query['access_token']))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'audio/ogg; codecs=opus');
+    }
+
+    public function test_inbound_video_returns_local_mobile_media_url_and_streams(): void
+    {
+        \Illuminate\Support\Facades\Http::fake([
+            'https://cdn.example.com/*' => \Illuminate\Support\Facades\Http::response('fake-mp4-bytes', 200, [
+                'Content-Type' => 'video/mp4',
+            ]),
+        ]);
+
+        tenancy()->initialize($this->testTenant);
+
+        $disk = (string) config('whatsapp.media.disk', 'public');
+        \Illuminate\Support\Facades\Storage::fake($disk);
+
+        $contact = Contact::factory()->create(['name' => 'Video User', 'phone' => '918888888804']);
+        $conversation = Conversation::factory()->create([
+            'whatsapp_line_id' => $this->testLine->id,
+            'contact_id' => $contact->id,
+            'contact_phone' => $contact->phone,
+            'line_phone' => $this->testLine->phone,
+            'contact_name' => $contact->name,
+            'last_message_at' => now(),
+        ]);
+
+        Message::query()->create([
+            'conversation_id' => $conversation->id,
+            'body' => 'Watch this',
+            'direction' => MessageDirection::Inbound,
+            'message_type' => MessageType::Video,
+            'status' => MessageStatus::Delivered,
+            'metadata' => [
+                'media_url' => 'https://cdn.example.com/clip.mp4',
+                'file_name' => 'clip.mp4',
+                'file_type' => 'video/mp4',
+                'raw_message' => [
+                    'url' => 'https://cdn.example.com/clip.mp4',
+                    'filename' => 'clip.mp4',
+                    'mimeType' => 'video/mp4',
+                    'caption' => 'Watch this',
+                ],
+            ],
+        ]);
+
+        $conversationId = (int) $conversation->id;
+        tenancy()->end();
+
+        $open = $this->withToken($this->accessToken)
+            ->getJson('/api/v1/mobile/inbox/conversation?whatsapp_number=919999999999&conversation_id='.$conversationId)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $msg = $open->json('data.msgs.0');
+        $this->assertSame('video', $msg['message_type']);
+        $this->assertSame('frnd', $msg['type']);
+        $this->assertSame('Watch this', $msg['msg']);
+        $this->assertNotEmpty($msg['media_url']);
+        $this->assertStringContainsString('/api/v1/mobile/inbox/media/inbox/inbound/', $msg['media_url']);
+        $this->assertStringContainsString('access_token=', $msg['media_url']);
+        $this->assertStringContainsString('video/mp4', (string) ($msg['mime'] ?? $msg['media_type'] ?? ''));
+        $this->assertStringNotContainsString('cdn.example.com', $msg['media_url']);
+
+        $streamPath = parse_url($msg['media_url'], PHP_URL_PATH);
+        parse_str((string) parse_url($msg['media_url'], PHP_URL_QUERY), $query);
+        $this->assertNotEmpty($query['access_token'] ?? null);
+
+        $this->get($streamPath.'?access_token='.rawurlencode((string) $query['access_token']))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'video/mp4');
+    }
 
     public function test_provider_keys_and_ai_endpoints(): void
     {

@@ -769,7 +769,9 @@ class MobileInboxController extends Controller
 
         // 2) Local path → JWT mobile stream (works without public storage symlink).
         if ($mediaPath !== '') {
-            return url('/api/v1/mobile/inbox/templates/media/'.ltrim($mediaPath, '/'));
+            return $this->withMobileAccessToken(
+                url('/api/v1/mobile/inbox/templates/media/'.ltrim($mediaPath, '/'))
+            );
         }
 
         // 3) Rewrite cookie-gated preview URLs.
@@ -791,30 +793,58 @@ class MobileInboxController extends Controller
         if (preg_match('#/templates/media/(.+)$#', $raw, $matches) === 1) {
             $path = ltrim(rawurldecode($matches[1]), '/');
 
-            return url('/api/v1/mobile/inbox/templates/media/'.$path);
+            return $this->withMobileAccessToken(url('/api/v1/mobile/inbox/templates/media/'.$path));
         }
 
         // Public storage path for template headers → JWT stream (symlink may be missing).
         if (preg_match('#/storage/(templates/.+)$#', $raw, $matches) === 1) {
-            return url('/api/v1/mobile/inbox/templates/media/'.ltrim($matches[1], '/'));
+            return $this->withMobileAccessToken(
+                url('/api/v1/mobile/inbox/templates/media/'.ltrim($matches[1], '/'))
+            );
         }
 
         // Already a mobile JWT media URL
         if (str_contains($raw, '/mobile/inbox/templates/media/')) {
-            return $raw;
+            return $this->withMobileAccessToken($raw);
         }
 
         if (! str_starts_with($raw, 'http://') && ! str_starts_with($raw, 'https://')) {
             $path = ltrim($raw, '/');
             if (str_starts_with($path, 'templates/')) {
-                return url('/api/v1/mobile/inbox/templates/media/'.$path);
+                return $this->withMobileAccessToken(url('/api/v1/mobile/inbox/templates/media/'.$path));
             }
             if (str_starts_with($path, 'storage/templates/')) {
-                return url('/api/v1/mobile/inbox/templates/media/'.substr($path, strlen('storage/')));
+                return $this->withMobileAccessToken(
+                    url('/api/v1/mobile/inbox/templates/media/'.substr($path, strlen('storage/')))
+                );
             }
         }
 
         return $raw;
+    }
+
+    /**
+     * Native media players often cannot send Authorization headers — embed JWT query token.
+     */
+    private function withMobileAccessToken(string $url): string
+    {
+        $token = request()->bearerToken();
+        if (! is_string($token) || $token === '') {
+            $queryToken = request()->query('access_token');
+            $token = is_string($queryToken) && $queryToken !== '' ? $queryToken : null;
+        }
+
+        if ($token === null || $token === '') {
+            return $url;
+        }
+
+        if (str_contains($url, 'access_token=')) {
+            return $url;
+        }
+
+        $separator = str_contains($url, '?') ? '&' : '?';
+
+        return $url.$separator.'access_token='.rawurlencode($token);
     }
 
     /**

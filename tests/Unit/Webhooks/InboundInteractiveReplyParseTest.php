@@ -228,6 +228,40 @@ class InboundInteractiveReplyParseTest extends TestCase
         $this->assertSame('audio/ogg; codecs=opus', $result['metadata']['file_type']);
     }
 
+    public function test_video_message_extracts_url_caption_and_mimetype(): void
+    {
+        $result = $this->parse([
+            'Type' => 'VIDEO',
+            'Message' => json_encode([
+                'url' => 'https://cdn.example.com/clip.mp4',
+                'filename' => 'clip.mp4',
+                'mimeType' => 'video/mp4',
+                'caption' => 'Watch this',
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->assertSame('Watch this', $result['body']);
+        $this->assertSame('https://cdn.example.com/clip.mp4', $result['metadata']['media_url']);
+        $this->assertSame('clip.mp4', $result['metadata']['file_name']);
+        $this->assertSame('video/mp4', $result['metadata']['file_type']);
+    }
+
+    public function test_nested_video_object_extracts_link(): void
+    {
+        $result = $this->parse([
+            'Type' => 'VIDEO',
+            'Message' => json_encode([
+                'video' => [
+                    'link' => 'https://cdn.example.com/nested.mp4',
+                    'caption' => 'Nested video',
+                ],
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        $this->assertSame('Nested video', $result['body']);
+        $this->assertSame('https://cdn.example.com/nested.mp4', $result['metadata']['media_url']);
+    }
+
     public function test_voice_type_maps_media_url_like_audio(): void
     {
         $result = $this->parse([

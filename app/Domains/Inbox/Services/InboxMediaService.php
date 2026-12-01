@@ -273,6 +273,8 @@ class InboxMediaService
             'webm' => 'audio/webm',
             'wav' => 'audio/wav',
             'mp4', 'm4v' => 'video/mp4',
+            '3gp', '3gpp' => 'video/3gpp',
+            'mov' => 'video/quicktime',
             'jpg', 'jpeg' => 'image/jpeg',
             'png' => 'image/png',
             'webp' => 'image/webp',
@@ -339,6 +341,18 @@ class InboxMediaService
                 $value = trim((string) ($raw[$key] ?? ''));
                 if ($value !== '' && preg_match('#^https?://#i', $value) === 1) {
                     return $value;
+                }
+            }
+
+            foreach (['video', 'image', 'audio', 'document', 'sticker'] as $nestedKey) {
+                if (! is_array($raw[$nestedKey] ?? null)) {
+                    continue;
+                }
+                foreach (['link', 'url', 'media_url'] as $key) {
+                    $value = trim((string) ($raw[$nestedKey][$key] ?? ''));
+                    if ($value !== '' && preg_match('#^https?://#i', $value) === 1) {
+                        return $value;
+                    }
                 }
             }
         }

@@ -94,6 +94,9 @@ final class MobileInboxPresenter
         $mime = isset($metadata['mime'])
             ? (string) $metadata['mime']
             : (isset($metadata['mime_type']) ? (string) $metadata['mime_type'] : null);
+        if (($mime === null || $mime === '') && isset($metadata['file_type'])) {
+            $mime = (string) $metadata['file_type'];
+        }
 
         // Backfill older inbound media from raw webhook payload, then store a lifetime local copy.
         if (is_array($metadata['raw_message'] ?? null)) {
@@ -106,12 +109,34 @@ final class MobileInboxPresenter
                         break;
                     }
                 }
+                if (! isset($metadata['media_url'])) {
+                    foreach (['video', 'image', 'audio', 'document', 'sticker'] as $nestedKey) {
+                        if (! is_array($raw[$nestedKey] ?? null)) {
+                            continue;
+                        }
+                        foreach (['link', 'url', 'media_url'] as $key) {
+                            $nested = $raw[$nestedKey][$key] ?? null;
+                            if (is_string($nested) && trim($nested) !== '') {
+                                $metadata['media_url'] = trim($nested);
+                                break 2;
+                            }
+                        }
+                    }
+                }
             }
             if ($fileName === null || $fileName === '') {
                 foreach (['fileName', 'filename', 'file_name'] as $key) {
                     if (isset($raw[$key]) && is_string($raw[$key]) && trim($raw[$key]) !== '') {
                         $fileName = trim($raw[$key]);
                         $metadata['file_name'] = $fileName;
+                        break;
+                    }
+                }
+            }
+            if (! isset($metadata['file_type']) || trim((string) $metadata['file_type']) === '') {
+                foreach (['mimeType', 'fileType', 'mime_type', 'file_type'] as $key) {
+                    if (isset($raw[$key]) && is_string($raw[$key]) && trim($raw[$key]) !== '') {
+                        $metadata['file_type'] = trim($raw[$key]);
                         break;
                     }
                 }
@@ -205,7 +230,7 @@ final class MobileInboxPresenter
         $path = trim(str_replace('\\', '/', (string) ($metadata['media_path'] ?? '')), '/');
 
         if ($path !== '' && $mediaService->isInboxMediaPath($path)) {
-            return url('/api/v1/mobile/inbox/media/'.$path);
+            return self::withAccessToken(url('/api/v1/mobile/inbox/media/'.$path));
         }
 
         $raw = trim((string) $displayUrl);
@@ -214,11 +239,11 @@ final class MobileInboxPresenter
         }
 
         if (preg_match('#/inbox/media/(.+)$#', $raw, $matches) === 1) {
-            return url('/api/v1/mobile/inbox/media/'.ltrim($matches[1], '/'));
+            return self::withAccessToken(url('/api/v1/mobile/inbox/media/'.ltrim($matches[1], '/')));
         }
 
         if ($mediaService->isInboxMediaPath(ltrim($raw, '/'))) {
-            return url('/api/v1/mobile/inbox/media/'.ltrim($raw, '/'));
+            return self::withAccessToken(url('/api/v1/mobile/inbox/media/'.ltrim($raw, '/')));
         }
 
         // Never hand expiring CDN/OSS URLs to the app — require a local lifetime copy.
@@ -227,6 +252,31 @@ final class MobileInboxPresenter
         }
 
         return $raw;
+    }
+
+    /**
+     * Native audio/image widgets often cannot attach Authorization headers.
+     * Embed the current JWT so GET /media/... works with ?access_token= (AuthenticateJwt).
+     */
+    private static function withAccessToken(string $url): string
+    {
+        $token = request()->bearerToken();
+        if (! is_string($token) || $token === '') {
+            $queryToken = request()->query('access_token');
+            $token = is_string($queryToken) && $queryToken !== '' ? $queryToken : null;
+        }
+
+        if ($token === null || $token === '') {
+            return $url;
+        }
+
+        if (str_contains($url, 'access_token=')) {
+            return $url;
+        }
+
+        $separator = str_contains($url, '?') ? '&' : '?';
+
+        return $url.$separator.'access_token='.rawurlencode($token);
     }
 
     /**
@@ -278,7 +328,8 @@ final class MobileInboxPresenter
 
             $tenantId = trim((string) (tenant('id') ?? ''));
             if ($tenantId !== '') {
-                StoreInboundMediaJob::dispatch($tenantId, (int) $message->id);
+                // afterResponse: sync queue must not 500 the chat open if CDN download fails.
+                StoreInboundMediaJob::dispatch($tenantId, (int) $message->id)->afterResponse();
             }
 
             return false;
