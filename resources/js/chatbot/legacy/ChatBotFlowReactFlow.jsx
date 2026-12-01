@@ -4800,6 +4800,24 @@ const ChatBotFlowReactFlow = () => {
         return;
       }
 
+      // Allow one node → many targets again. Only collapse exact duplicate wires
+      // (same source/target/handles). Exclusive branches (yes/no, open/closed) still
+      // replace per-handle below.
+      const appendEdge = (eds, edge) => {
+        const sourceHandle = edge.sourceHandle ?? "default";
+        const targetHandle = edge.targetHandle ?? "default";
+        const withoutDup = eds.filter(
+          (e) =>
+            !(
+              e.source === edge.source &&
+              e.target === edge.target &&
+              (e.sourceHandle ?? "default") === sourceHandle &&
+              (e.targetHandle ?? "default") === targetHandle
+            )
+        );
+        return addEdge(decorateEdge(edge), withoutDup);
+      };
+
       console.log("Connection attempt:", params);
       const sourceNode = nodes.find((node) => node.id === params.source);
       console.log("Source node:", sourceNode);
@@ -4904,24 +4922,6 @@ const ChatBotFlowReactFlow = () => {
         return;
       }
 
-      // Check for existing connections from the same source handle to the same target
-      const existingConnection = edges.find(
-        (edge) =>
-          edge.source === params.source &&
-          edge.target === params.target &&
-          edge.sourceHandle === params.sourceHandle
-      );
-
-      if (existingConnection) {
-        console.warn(
-          "Connection already exists from this handle to this target:",
-          existingConnection
-        );
-        // Remove the existing connection first
-        setEdges((eds) =>
-          eds.filter((edge) => edge.id !== existingConnection.id)
-        );
-      }
       const isQuickReplyConnection =
         (sourceNode?.type === "templateMessage" ||
           sourceNode?.type === "welcomeMessage") &&
@@ -4985,19 +4985,7 @@ const ChatBotFlowReactFlow = () => {
           style: { stroke: "#52c41a", strokeWidth: 2 },
         };
 
-        // One wire per quick-reply handle — replace stale targets on reconnect.
-        setEdges((eds) =>
-          addEdge(
-            decorateEdge(newEdge),
-            eds.filter(
-              (e) =>
-                !(
-                  e.source === params.source &&
-                  e.sourceHandle === params.sourceHandle
-                )
-            )
-          )
-        );
+        setEdges((eds) => appendEdge(eds, newEdge));
       } else if (isDeliveryStatusConnection) {
         // Handle delivery status connections
         const nodeType = sourceNode.type;
@@ -5112,18 +5100,7 @@ const ChatBotFlowReactFlow = () => {
           },
         };
 
-        setEdges((eds) =>
-          addEdge(
-            decorateEdge(newEdge),
-            eds.filter(
-              (e) =>
-                !(
-                  e.source === params.source &&
-                  e.sourceHandle === params.sourceHandle
-                )
-            )
-          )
-        );
+        setEdges((eds) => appendEdge(eds, newEdge));
       } else if (isCarouselConnection) {
         let edgeData = {};
 
@@ -5184,18 +5161,7 @@ const ChatBotFlowReactFlow = () => {
           },
         };
 
-        setEdges((eds) =>
-          addEdge(
-            decorateEdge(newEdge),
-            eds.filter(
-              (e) =>
-                !(
-                  e.source === params.source &&
-                  e.sourceHandle === params.sourceHandle
-                )
-            )
-          )
-        );
+        setEdges((eds) => appendEdge(eds, newEdge));
       } else if (isInteractiveConnection) {
         let edgeData = {};
 
@@ -5351,19 +5317,7 @@ const ChatBotFlowReactFlow = () => {
           },
         };
 
-        // One wire per button/list/default handle — replace on reconnect.
-        setEdges((eds) =>
-          addEdge(
-            decorateEdge(newEdge),
-            eds.filter(
-              (e) =>
-                !(
-                  e.source === params.source &&
-                  e.sourceHandle === params.sourceHandle
-                )
-            )
-          )
-        );
+        setEdges((eds) => appendEdge(eds, newEdge));
       } else {
         // Regular connection
         console.log(
@@ -5401,14 +5355,8 @@ const ChatBotFlowReactFlow = () => {
 
         console.log("🔗 Creating connection data:", connectionData);
         setEdges((eds) => {
-          const newEdges = addEdge(decorateEdge(connectionData), eds);
+          const newEdges = appendEdge(eds, connectionData);
           console.log("🔗 Updated edges:", newEdges);
-
-          // Force a re-render of the ReactFlow component
-          setTimeout(() => {
-            setEdges((currentEdges) => [...currentEdges]);
-          }, 100);
-
           return newEdges;
         });
 
