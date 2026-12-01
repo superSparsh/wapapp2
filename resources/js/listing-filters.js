@@ -81,22 +81,16 @@ function bindSearchInput(input) {
         return;
     }
 
-    // Explicit search only (Enter / Search button / native clear).
-    // As-you-type submit reloads the page and steals focus mid-typing.
+    // Explicit search only (Enter / Search button). Never submit while typing —
+    // full page reload steals focus mid-entry (client feedback on Subscribers).
     input.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter') {
             return;
         }
 
         event.preventDefault();
+        event.stopPropagation();
         submitListingForm(form);
-    });
-
-    // Native type=search clear (x) button should reset results.
-    input.addEventListener('search', () => {
-        if (input.value.trim() === '') {
-            submitListingForm(form);
-        }
     });
 }
 
@@ -119,7 +113,7 @@ function bindSearchSubmitButtons() {
 }
 
 function restoreSearchFocus() {
-    const input = document.querySelector('[data-listing-search-enter][data-listing-search-autofocus="1"]');
+    const input = document.querySelector('[data-listing-search-manual][data-listing-search-autofocus="1"]');
     if (!(input instanceof HTMLInputElement)) {
         return;
     }
@@ -181,7 +175,7 @@ export function initListingFilters() {
         });
     });
 
-    document.querySelectorAll('[data-listing-search-enter]').forEach((input) => {
+    document.querySelectorAll('[data-listing-search-manual]').forEach((input) => {
         bindSearchInput(input);
     });
 

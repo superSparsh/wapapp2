@@ -79,12 +79,13 @@
       <div class="flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2.5">
         <img src="{{ asset('images/automation/search.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
         <input
-          type="search"
+          type="text"
           name="{{ $searchName }}"
           value="{{ $search }}"
           placeholder="{{ $searchPlaceholder }}"
-          data-listing-search-enter
+          data-listing-search-manual
           autocomplete="off"
+          enterkeyhint="search"
           class="min-w-0 flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-subtle focus:outline-none"
         >
       </div>

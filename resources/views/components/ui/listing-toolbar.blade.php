@@ -75,15 +75,16 @@
         <div class="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-border bg-elevated px-3 py-2.5 sm:w-[220px] sm:flex-none sm:border-0 sm:px-2.5 sm:py-2">
           <img src="{{ asset('images/automation/search.svg') }}" alt="" class="size-4 shrink-0" width="16" height="16">
           <input
-            type="search"
+            type="text"
             name="{{ $searchName }}"
             value="{{ $searchValue }}"
             placeholder="{{ $searchPlaceholder }}"
             @if ($searchOnEnter)
-              data-listing-search-enter
+              data-listing-search-manual
               @if (filled($searchValue)) data-listing-search-autofocus="1" @endif
             @endif
             autocomplete="off"
+            enterkeyhint="search"
             class="min-w-0 flex-1 bg-transparent text-sm font-medium leading-[1.4] text-text-body placeholder:text-text-body/60 focus:outline-none"
           >
         </div>
