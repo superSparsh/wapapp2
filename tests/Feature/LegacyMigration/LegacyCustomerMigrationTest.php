@@ -9,9 +9,11 @@ use App\Domains\LegacyMigration\Services\CustomerMigrationOrchestrator;
 use App\Domains\LegacyMigration\Services\LegacyCustomerResolver;
 use App\Enums\BillingCycle;
 use App\Enums\TenantStatus;
+use App\Domains\Templates\Services\TemplatePreviewService;
 use App\Models\Contact;
 use App\Models\LegacyCustomerMigration;
 use App\Models\Plan;
+use App\Models\Template;
 use App\Models\Tenant;
 use App\Models\TenantUserAccess;
 use App\Models\User;
@@ -44,6 +46,98 @@ class LegacyCustomerMigrationTest extends TestCase
 
         $this->createLegacySchema();
         $this->seedPlan();
+    }
+
+    public function test_carousel_template_cards_and_media_are_imported_for_preview(): void
+    {
+        config(['legacy-migration.app_url' => 'https://legacy.example.test']);
+
+        $this->seedLegacyCustomer(30, 'carousel@example.com', withExtras: true);
+
+        $templateId = (int) DB::connection('legacy')->table('new_templates')->insertGetId([
+            'customer_id' => 30,
+            'new_contact_id' => 300,
+            'template_name' => 'carousel_offers_30',
+            'template_code' => 'CODE_CAROUSEL_30',
+            'language' => 'en',
+            'status' => 'approved',
+            'body' => 'Pick an offer',
+            'actual_body' => 'Pick an offer',
+            'is_carousel_template' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $cardOneId = (int) DB::connection('legacy')->table('template_cards')->insertGetId([
+            'template_id' => $templateId,
+            'customer_id' => 30,
+            'header_type' => 'img',
+            'header_media' => '/upload/images/card-one.jpg',
+            'body_text' => 'Card one body',
+            'actual_body_text' => 'Card one body',
+            'sort_order' => 0,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $cardTwoId = (int) DB::connection('legacy')->table('template_cards')->insertGetId([
+            'template_id' => $templateId,
+            'customer_id' => 30,
+            'header_type' => 'video',
+            'header_media' => 'https://cdn.example.test/card-two.mp4',
+            'body_text' => 'Card two body',
+            'actual_body_text' => 'Card two body',
+            'sort_order' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::connection('legacy')->table('template_card_buttons')->insert([
+            [
+                'card_id' => $cardOneId,
+                'type' => 'URL',
+                'text' => 'Buy',
+                'value' => 'https://example.test/one',
+                'sort_order' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'card_id' => $cardTwoId,
+                'type' => 'URL',
+                'text' => 'Buy',
+                'value' => 'https://example.test/two',
+                'sort_order' => 0,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $result = app(CustomerMigrationOrchestrator::class)
+            ->migrate('carousel@example.com', new MigrationOptions(dryRun: false, force: false));
+
+        $tenant = Tenant::query()->findOrFail($result['tenant_id']);
+        tenancy()->initialize($tenant);
+
+        $template = Template::query()->where('code', 'CODE_CAROUSEL_30')->firstOrFail();
+        $cards = $template->wizardPayload()['carousel']['cards'] ?? [];
+
+        $this->assertTrue((bool) ($template->wizardPayload()['carousel']['enabled'] ?? false));
+        $this->assertCount(2, $cards);
+        $this->assertSame('IMAGE', $cards[0]['header']);
+        $this->assertSame('https://legacy.example.test/upload/images/card-one.jpg', $cards[0]['media_url']);
+        $this->assertSame('VIDEO', $cards[1]['header']);
+        $this->assertSame('https://cdn.example.test/card-two.mp4', $cards[1]['media_url']);
+        $this->assertSame('Buy', $cards[0]['buttons'][0]['text'] ?? null);
+
+        $preview = app(TemplatePreviewService::class)->forTemplate($template);
+        $this->assertTrue($preview['is_carousel']);
+        $this->assertSame(
+            'https://legacy.example.test/upload/images/card-one.jpg',
+            $preview['carousel_cards'][0]['media_url'],
+        );
+        $this->assertSame('https://cdn.example.test/card-two.mp4', $preview['carousel_cards'][1]['media_url']);
+
+        tenancy()->end();
     }
 
     public function test_list_and_pilot_resolution(): void
@@ -417,7 +511,31 @@ class LegacyCustomerMigrationTest extends TestCase
             $table->text('header_desc')->nullable();
             $table->text('body')->nullable();
             $table->text('actual_body')->nullable();
+            $table->boolean('is_carousel_template')->default(false);
+            $table->unsignedTinyInteger('new_template_category_id')->nullable();
             $table->string('team_member_name')->nullable();
+            $table->timestamps();
+        });
+
+        $schema->create('template_cards', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('template_id');
+            $table->unsignedBigInteger('customer_id');
+            $table->string('header_type')->nullable();
+            $table->string('header_media')->nullable();
+            $table->text('body_text')->nullable();
+            $table->text('actual_body_text')->nullable();
+            $table->integer('sort_order')->default(0);
+            $table->timestamps();
+        });
+
+        $schema->create('template_card_buttons', function (Blueprint $table): void {
+            $table->id();
+            $table->unsignedBigInteger('card_id');
+            $table->string('type');
+            $table->string('text');
+            $table->string('value')->nullable();
+            $table->integer('sort_order')->default(0);
             $table->timestamps();
         });
 

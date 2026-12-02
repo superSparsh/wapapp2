@@ -251,9 +251,15 @@ final class TemplateImporter implements LegacyImporter
         ]);
 
         if ($isCarousel) {
+            $cards = $this->loadLegacyCarouselCards((int) $row->id);
             $payload['carousel'] = array_replace_recursive(
                 is_array($payload['carousel'] ?? null) ? $payload['carousel'] : [],
-                ['enabled' => true],
+                [
+                    'enabled' => true,
+                    // Intro text above cards — same as template body in legacy.
+                    'body' => $body,
+                    'cards' => $cards,
+                ],
             );
         }
 
@@ -273,6 +279,94 @@ final class TemplateImporter implements LegacyImporter
         }
 
         return $payload;
+    }
+
+    /**
+     * Load carousel cards (+ buttons) from legacy template_cards tables.
+     *
+     * @return list<array{
+     *     header: string,
+     *     body: string,
+     *     media_path: ?string,
+     *     media_url: string,
+     *     use_url: bool,
+     *     buttons: list<array{text: string, type: string, url: string}>,
+     *     legacy_card_id: int
+     * }>
+     */
+    private function loadLegacyCarouselCards(int $legacyTemplateId): array
+    {
+        if ($legacyTemplateId < 1 || ! $this->legacy->tableExists('template_cards')) {
+            return [];
+        }
+
+        $cardRows = $this->legacy->db()->table('template_cards')
+            ->where('template_id', $legacyTemplateId)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        if ($cardRows->isEmpty()) {
+            return [];
+        }
+
+        $buttonsByCard = collect();
+        if ($this->legacy->tableExists('template_card_buttons')) {
+            $buttonsByCard = $this->legacy->db()->table('template_card_buttons')
+                ->whereIn('card_id', $cardRows->pluck('id')->all())
+                ->orderBy('sort_order')
+                ->orderBy('id')
+                ->get()
+                ->groupBy(fn ($button): int => (int) $button->card_id);
+        }
+
+        return $cardRows
+            ->map(function (object $card) use ($buttonsByCard): array {
+                $headerType = $this->mapHeaderType($card->header_type ?? 'image');
+                if (! in_array($headerType, ['image', 'video'], true)) {
+                    $headerType = 'image';
+                }
+
+                $resolved = $this->resolveHeaderMedia(
+                    filled($card->header_media ?? null) ? (string) $card->header_media : null,
+                    $headerType,
+                );
+
+                $body = \App\Domains\Templates\Support\WhatsAppTextFormatter::toWhatsAppApi(
+                    (string) ($card->actual_body_text ?? $card->body_text ?? '')
+                );
+
+                $buttons = collect($buttonsByCard->get((int) $card->id, collect()))
+                    ->filter(fn ($button): bool => is_object($button) && filled($button->text ?? null))
+                    ->map(function (object $button): array {
+                        $type = strtoupper(trim((string) ($button->type ?? 'QUICK_REPLY')));
+                        $type = match ($type) {
+                            'PHONE', 'PHONE_NUMBER' => 'PHONE_NUMBER',
+                            'URL', 'VISIT_WEBSITE', 'WEB' => 'URL',
+                            default => 'QUICK_REPLY',
+                        };
+
+                        return [
+                            'text' => (string) $button->text,
+                            'type' => $type,
+                            'url' => (string) ($button->value ?? $button->url ?? ''),
+                        ];
+                    })
+                    ->values()
+                    ->all();
+
+                return [
+                    'header' => $headerType === 'video' ? 'VIDEO' : 'IMAGE',
+                    'body' => $body,
+                    'media_path' => $resolved['media_path'],
+                    'media_url' => (string) ($resolved['media_url'] ?? ''),
+                    'use_url' => filled($resolved['media_url']) && $resolved['media_path'] === null,
+                    'buttons' => $buttons,
+                    'legacy_card_id' => (int) $card->id,
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     /**
