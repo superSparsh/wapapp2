@@ -230,6 +230,11 @@ class InboxMessageService
             return false;
         }
 
+        $mediaService = app(InboxMediaService::class);
+        if ($mediaService->hasPermanentPersistFailure($metadata)) {
+            return false;
+        }
+
         $disk = Storage::disk((string) config('whatsapp.media.disk', 'public'));
         $path = trim((string) ($metadata['media_path'] ?? ''));
         if ($path !== '' && $disk->exists($path)) {
@@ -244,7 +249,22 @@ class InboxMessageService
         }
 
         try {
-            return app(InboxMediaService::class)->persistInboundMessageMedia($message);
+            return $mediaService->persistInboundMessageMedia($message);
+        } catch (\App\Domains\Inbox\Exceptions\InboundMediaDownloadException $e) {
+            Log::warning('Inbox presentMessage local media store failed', [
+                'message_id' => $message->id,
+                'error' => $e->getMessage(),
+                'permanent' => $e->isPermanent(),
+            ]);
+
+            if (! $e->isPermanent()) {
+                $tenantId = trim((string) (tenant('id') ?? ''));
+                if ($tenantId !== '') {
+                    StoreInboundMediaJob::dispatch($tenantId, (int) $message->id)->afterResponse();
+                }
+            }
+
+            return false;
         } catch (\Throwable $e) {
             Log::warning('Inbox presentMessage local media store failed; queueing retry', [
                 'message_id' => $message->id,

@@ -130,6 +130,12 @@ class BackfillInboundMediaCommand extends Command
                 continue;
             }
 
+            if ($mediaService->hasPermanentPersistFailure($metadata, $remote)) {
+                $skipped++;
+
+                continue;
+            }
+
             if ($sync) {
                 try {
                     if ($mediaService->persistInboundMessageMedia($message)) {

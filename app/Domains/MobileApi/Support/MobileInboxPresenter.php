@@ -346,6 +346,10 @@ final class MobileInboxPresenter
         }
 
         $mediaService = app(InboxMediaService::class);
+        if ($mediaService->hasPermanentPersistFailure($metadata)) {
+            return false;
+        }
+
         $path = trim((string) ($metadata['media_path'] ?? ''));
         if ($path !== '' && $mediaService->isInboxMediaPath($path)) {
             try {
@@ -367,6 +371,22 @@ final class MobileInboxPresenter
 
         try {
             return $mediaService->persistInboundMessageMedia($message);
+        } catch (\App\Domains\Inbox\Exceptions\InboundMediaDownloadException $e) {
+            Log::warning('Mobile inbox local media store failed', [
+                'message_id' => $message->id,
+                'error' => $e->getMessage(),
+                'permanent' => $e->isPermanent(),
+            ]);
+
+            if (! $e->isPermanent()) {
+                $tenantId = trim((string) (tenant('id') ?? ''));
+                if ($tenantId !== '') {
+                    // afterResponse: sync queue must not 500 the chat open if CDN download fails.
+                    StoreInboundMediaJob::dispatch($tenantId, (int) $message->id)->afterResponse();
+                }
+            }
+
+            return false;
         } catch (\Throwable $e) {
             Log::warning('Mobile inbox local media store failed; queueing retry', [
                 'message_id' => $message->id,

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Domains\Inbox\Services;
 
+use App\Domains\Inbox\Exceptions\InboundMediaDownloadException;
 use App\Enums\MessageDirection;
 use App\Enums\MessageType;
 use App\Models\Message;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
@@ -61,7 +63,10 @@ class InboxMediaService
             ->get($url);
 
         if (! $response->successful()) {
-            throw new \RuntimeException('Unable to download inbound media (HTTP '.$response->status().').');
+            throw new InboundMediaDownloadException(
+                'Unable to download inbound media (HTTP '.$response->status().').',
+                $response->status(),
+            );
         }
 
         $contents = $response->body();
@@ -108,6 +113,9 @@ class InboxMediaService
     /**
      * Persist remote inbound media for a message onto the tenant disk.
      * Keeps the original URL as media_url_remote and points display to media_path.
+     *
+     * Permanent download failures (HTTP 401/403/404/…) are recorded on the message
+     * and return false so callers do not keep re-queueing forever.
      */
     public function persistInboundMessageMedia(Message $message): bool
     {
@@ -138,21 +146,91 @@ class InboxMediaService
             return false;
         }
 
-        $stored = $this->storeFromRemoteUrl(
-            $remoteUrl,
-            isset($metadata['file_name']) ? (string) $metadata['file_name'] : null,
-            isset($metadata['file_type']) ? (string) $metadata['file_type'] : null,
-        );
+        if ($this->hasPermanentPersistFailure($metadata, $remoteUrl)) {
+            return false;
+        }
 
+        try {
+            $stored = $this->storeFromRemoteUrl(
+                $remoteUrl,
+                isset($metadata['file_name']) ? (string) $metadata['file_name'] : null,
+                isset($metadata['file_type']) ? (string) $metadata['file_type'] : null,
+            );
+        } catch (InboundMediaDownloadException $e) {
+            if ($e->isPermanent()) {
+                $this->markPermanentPersistFailure($message, $remoteUrl, $e->status, $e->getMessage());
+
+                return false;
+            }
+
+            throw $e;
+        }
+
+        $metadata = is_array($message->metadata) ? $message->metadata : $metadata;
         $metadata['media_url_remote'] = $remoteUrl;
         $metadata['media_path'] = $stored['path'];
         $metadata['media_url_local'] = $stored['url'];
         $metadata['file_name'] = $stored['original_name'];
         $metadata['file_type'] = $stored['mime'];
+        unset(
+            $metadata['media_persist_failed'],
+            $metadata['media_persist_failed_at'],
+            $metadata['media_persist_failed_status'],
+            $metadata['media_persist_failed_url'],
+            $metadata['media_persist_failed_error'],
+        );
 
         $message->forceFill(['metadata' => $metadata])->save();
 
         return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $metadata
+     */
+    public function hasPermanentPersistFailure(array $metadata, ?string $remoteUrl = null): bool
+    {
+        if (! (bool) ($metadata['media_persist_failed'] ?? false)) {
+            return false;
+        }
+
+        $failedUrl = trim((string) ($metadata['media_persist_failed_url'] ?? ''));
+        if ($failedUrl === '') {
+            return true;
+        }
+
+        $remoteUrl ??= $this->resolveRemoteMediaUrl($metadata);
+        if ($remoteUrl === null) {
+            return true;
+        }
+
+        // Same dead URL → do not retry. A new remote URL may be retried.
+        return $failedUrl === $remoteUrl;
+    }
+
+    public function markPermanentPersistFailure(
+        Message $message,
+        string $remoteUrl,
+        int $status,
+        ?string $error = null,
+    ): void {
+        $metadata = is_array($message->metadata) ? $message->metadata : [];
+        $metadata['media_persist_failed'] = true;
+        $metadata['media_persist_failed_at'] = now()->toIso8601String();
+        $metadata['media_persist_failed_status'] = $status;
+        $metadata['media_persist_failed_url'] = $remoteUrl;
+        if ($error !== null && $error !== '') {
+            $metadata['media_persist_failed_error'] = $error;
+        }
+
+        $message->forceFill(['metadata' => $metadata])->save();
+
+        Log::warning('Inbound media permanent download failure; skipping further retries', [
+            'message_id' => $message->id,
+            'status' => $status,
+            'url' => $remoteUrl,
+            'error' => $error,
+        ]);
     }
 
     /**

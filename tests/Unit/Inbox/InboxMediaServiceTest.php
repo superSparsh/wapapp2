@@ -161,4 +161,41 @@ class InboxMediaServiceTest extends TestCase
         $this->assertSame(200, $response->getStatusCode());
         $this->assertStringContainsString('audio/ogg', (string) $response->headers->get('Content-Type'));
     }
+
+    public function test_persist_marks_http_403_as_permanent_and_stops_retrying(): void
+    {
+        Http::fake([
+            'https://cdn.example.com/*' => Http::response('Forbidden', 403),
+        ]);
+
+        $conversation = Conversation::factory()->create([
+            'whatsapp_line_id' => $this->testLine->id,
+        ]);
+
+        $message = Message::query()->create([
+            'conversation_id' => $conversation->id,
+            'body' => 'photo',
+            'direction' => MessageDirection::Inbound,
+            'message_type' => MessageType::Image,
+            'status' => \App\Enums\MessageStatus::Delivered,
+            'metadata' => [
+                'media_url' => 'https://cdn.example.com/expired.jpg',
+            ],
+        ]);
+
+        $this->assertFalse($this->service->persistInboundMessageMedia($message));
+
+        $message->refresh();
+        $metadata = $message->metadata;
+        $this->assertTrue((bool) ($metadata['media_persist_failed'] ?? false));
+        $this->assertSame(403, (int) ($metadata['media_persist_failed_status'] ?? 0));
+        $this->assertSame('https://cdn.example.com/expired.jpg', $metadata['media_persist_failed_url'] ?? null);
+
+        Http::assertSentCount(1);
+
+        // Second pass must not hit the CDN again.
+        $this->assertFalse($this->service->persistInboundMessageMedia($message->fresh()));
+        Http::assertSentCount(1);
+        $this->assertTrue($this->service->hasPermanentPersistFailure($message->fresh()->metadata ?? []));
+    }
 }

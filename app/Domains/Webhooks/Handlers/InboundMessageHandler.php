@@ -780,7 +780,16 @@ class InboundMessageHandler
             return;
         }
 
-        $queueRetry = function () use ($message): void {
+        $mediaService = app(\App\Domains\Inbox\Services\InboxMediaService::class);
+
+        $queueRetry = function () use ($message, $mediaService): void {
+            $message->refresh();
+            $metadata = is_array($message->metadata) ? $message->metadata : [];
+            // Dead CDN/signed URLs (403/404) must not be re-queued forever.
+            if ($mediaService->hasPermanentPersistFailure($metadata)) {
+                return;
+            }
+
             $tenantId = trim((string) (tenant('id') ?? ''));
             if ($tenantId === '') {
                 return;
@@ -791,8 +800,18 @@ class InboundMessageHandler
         };
 
         try {
-            app(\App\Domains\Inbox\Services\InboxMediaService::class)
-                ->persistInboundMessageMedia($message);
+            $mediaService->persistInboundMessageMedia($message);
+        } catch (\App\Domains\Inbox\Exceptions\InboundMediaDownloadException $e) {
+            Log::warning('Inbound media local store failed', [
+                'message_id' => $message->id,
+                'error' => $e->getMessage(),
+                'permanent' => $e->isPermanent(),
+            ]);
+            if (! $e->isPermanent()) {
+                $queueRetry();
+            }
+
+            return;
         } catch (\Throwable $e) {
             Log::warning('Inbound media local store failed; queueing retry', [
                 'message_id' => $message->id,
@@ -803,11 +822,12 @@ class InboundMessageHandler
             return;
         }
 
-        // Ensure lifetime local copy — if sync did not land media_path, retry async.
+        // Ensure lifetime local copy — if sync did not land media_path, retry async
+        // (unless we already marked a permanent CDN failure).
         $message->refresh();
         $metadata = is_array($message->metadata) ? $message->metadata : [];
         $localPath = trim((string) ($metadata['media_path'] ?? ''));
-        if ($localPath === '') {
+        if ($localPath === '' && ! $mediaService->hasPermanentPersistFailure($metadata)) {
             $queueRetry();
         }
     }
