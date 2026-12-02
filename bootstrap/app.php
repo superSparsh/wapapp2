@@ -170,6 +170,16 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Broadcasting\BroadcastException::class,
         ]);
 
+        // Media streams / client aborts often trip Symfony's late header() call after
+        // the body already started. Harmless for the client, but floods error logs.
+        $exceptions->dontReportWhen(function (Throwable $e): bool {
+            if (! $e instanceof ErrorException) {
+                return false;
+            }
+
+            return str_contains($e->getMessage(), 'Cannot modify header information - headers already sent');
+        });
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*')
                 || $request->ajax()
@@ -177,6 +187,11 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $exceptions->reportable(function (Throwable $e): void {
+            if ($e instanceof ErrorException
+                && str_contains($e->getMessage(), 'Cannot modify header information - headers already sent')) {
+                return;
+            }
+
             try {
                 app(ModuleErrorRecorder::class)
                     ->recordException($e);

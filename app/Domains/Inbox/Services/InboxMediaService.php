@@ -13,7 +13,10 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Inbox media lives on the tenant public disk.
@@ -279,6 +282,10 @@ class InboxMediaService
      * Stream inbox media with a real MIME type + byte ranges.
      * WhatsApp voice notes are usually .ogg/opus; wrong MIME (octet-stream)
      * or missing Accept-Ranges makes browser <audio> refuse to play.
+     *
+     * Local disks use BinaryFileResponse (proper Range / seek). Flysystem's
+     * StreamedResponse path has caused "headers already sent" noise under
+     * PHP-FPM when the client aborts/retries mid-stream.
      */
     public function stream(string $path, ?string $downloadName = null): SymfonyResponse
     {
@@ -291,33 +298,65 @@ class InboxMediaService
 
         $mime = $this->resolveStreamMime($disk, $path);
         $filename = $this->safeDownloadName($downloadName, $path);
+        $disposition = HeaderUtils::makeDisposition(
+            HeaderUtils::DISPOSITION_INLINE,
+            $filename,
+            $this->asciiFallbackName($filename),
+        );
+        $headers = [
+            'Content-Type' => $mime,
+            'Content-Disposition' => $disposition,
+            'Accept-Ranges' => 'bytes',
+            'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
 
-        // Local disks get Range support via BinaryFileResponse (needed for audio seeking/play).
         try {
-            return $disk->response($path, $filename, [
-                'Content-Type' => $mime,
-                'Content-Disposition' => 'inline; filename="'.$filename.'"',
-                'Accept-Ranges' => 'bytes',
-                'Cache-Control' => 'private, max-age=3600',
-            ]);
+            $absolute = $disk->path($path);
+            if (is_string($absolute) && is_file($absolute) && is_readable($absolute)) {
+                // private: inbox media is auth-gated; do not mark Cache-Control public.
+                return new BinaryFileResponse(
+                    $absolute,
+                    200,
+                    $headers,
+                    false,
+                    null,
+                    false,
+                    true,
+                );
+            }
         } catch (\Throwable) {
-            // Remote disks may not support response(); fall back to a plain stream.
+            // Non-local / custom disks may not expose path().
         }
 
-        return response()->stream(function () use ($disk, $path): void {
+        return new StreamedResponse(function () use ($disk, $path): void {
+            // Ignore client aborts so PHP does not warn while flushing bytes.
+            ignore_user_abort(true);
+
             $stream = $disk->readStream($path);
             if (! is_resource($stream)) {
                 return;
             }
 
-            fpassthru($stream);
-            fclose($stream);
-        }, 200, [
-            'Content-Type' => $mime,
-            'Content-Disposition' => 'inline; filename="'.$filename.'"',
-            'Accept-Ranges' => 'bytes',
-            'Cache-Control' => 'private, max-age=3600',
-        ]);
+            try {
+                while (! feof($stream)) {
+                    if (connection_aborted()) {
+                        break;
+                    }
+                    $chunk = fread($stream, 8192);
+                    if ($chunk === false || $chunk === '') {
+                        break;
+                    }
+                    echo $chunk;
+                    if (function_exists('ob_flush')) {
+                        @ob_flush();
+                    }
+                    flush();
+                }
+            } finally {
+                fclose($stream);
+            }
+        }, 200, $headers);
     }
 
     /**
@@ -333,6 +372,17 @@ class InboxMediaService
         }
 
         return basename($path);
+    }
+
+    /**
+     * RFC 6266 fallback filename (ASCII only) for Content-Disposition.
+     */
+    private function asciiFallbackName(string $filename): string
+    {
+        $fallback = preg_replace('/[^\x20-\x7E]+/', '_', $filename) ?: 'file';
+        $fallback = str_replace(['\\', '/', '"'], '_', $fallback);
+
+        return $fallback !== '' ? $fallback : 'file';
     }
 
     /**
