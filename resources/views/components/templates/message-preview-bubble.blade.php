@@ -207,7 +207,11 @@
       @foreach ($carouselCards as $card)
         @php
           $cardHeader = strtoupper((string) ($card['header'] ?? $card['header_type'] ?? 'IMAGE'));
-          $cardMedia = $card['media_url'] ?? $card['header_media'] ?? $card['url'] ?? null;
+          $cardMedia = $card['media_url']
+            ?? $card['media_preview_url']
+            ?? $card['header_media']
+            ?? $card['url']
+            ?? null;
           $cardBody = (string) ($card['body'] ?? $card['body_text'] ?? '');
           $cardButtons = is_array($card['buttons'] ?? null) ? $card['buttons'] : [];
         @endphp

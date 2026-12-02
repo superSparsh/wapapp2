@@ -46,9 +46,9 @@ final class MobileInboxPresenter
         $customerPhone = (string) $conversation->contact_phone;
         $customerName = (string) ($conversation->contact_name ?: $conversation->contact_phone);
         $linePhone = (string) ($conversation->line_phone ?: '');
-        $latestBody = $latest?->body;
         $latestAt = ($latest?->created_at ?? $conversation->last_message_at)?->toIso8601String();
         $msgType = $latest?->message_type?->value ?? 'text';
+        $latestPreview = self::conversationPreview($latest);
 
         return [
             // 2.0 / docs fields
@@ -57,9 +57,9 @@ final class MobileInboxPresenter
             'customer_phone' => $customerPhone,
             'customer_name' => $customerName,
             'whatsapp_number' => $linePhone,
-            'last_message' => $latestBody,
+            'last_message' => $latestPreview,
             'last_message_time' => ($conversation->last_message_at ?? $latest?->created_at)?->toIso8601String(),
-            'latest_msg' => $latestBody,
+            'latest_msg' => $latestPreview,
             'latest_msg_type' => $msgType,
             'latest_msg_time' => $latestAt,
             'unread_count' => (int) $conversation->unread_count,
@@ -462,5 +462,44 @@ final class MobileInboxPresenter
         }
 
         return PhoneNormalizer::normalize($phone) ?? preg_replace('/\D+/', '', $phone);
+    }
+
+    /**
+     * Inbox list preview under the contact name.
+     * Media messages often have an empty body — show Photo/Video/etc instead.
+     */
+    private static function conversationPreview(?Message $latest): string
+    {
+        if ($latest === null) {
+            return '';
+        }
+
+        $body = trim((string) ($latest->body ?? ''));
+        $type = strtolower((string) ($latest->message_type?->value ?? 'text'));
+        $metadata = is_array($latest->metadata) ? $latest->metadata : [];
+        $fileName = trim((string) ($metadata['file_name'] ?? ''));
+
+        $looksLikePath = $body !== '' && (
+            str_contains($body, '/inbox/')
+            || str_contains($body, '/storage/')
+            || str_starts_with($body, 'inbox/')
+            || preg_match('/\.(jpe?g|png|gif|webp|mp4|mov|mkv|mp3|ogg|wav|m4a|pdf|docx?|xlsx?|pptx?|zip)$/i', $body) === 1
+        );
+
+        if ($body !== '' && ! $looksLikePath) {
+            return $body;
+        }
+
+        return match ($type) {
+            'image', 'sticker' => 'Photo',
+            'video' => 'Video',
+            'audio', 'voice', 'ptt' => 'Audio',
+            'document' => $fileName !== '' ? $fileName : 'Document',
+            'location' => 'Location',
+            'contact', 'contacts' => 'Contact',
+            'template' => $body !== '' && ! $looksLikePath ? $body : 'Template',
+            'interactive' => $body !== '' && ! $looksLikePath ? $body : 'Interactive message',
+            default => $fileName !== '' ? $fileName : ($looksLikePath ? 'Attachment' : $body),
+        };
     }
 }

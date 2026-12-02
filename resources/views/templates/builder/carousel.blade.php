@@ -12,14 +12,22 @@
 
   $cards = collect($cards)->map(function (array $card) use ($mediaService): array {
       $path = trim((string) ($card['media_path'] ?? ''));
-      $url = trim((string) ($card['media_url'] ?? ''));
-      $preview = $path !== '' ? $mediaService->previewUrl($path) : ($url !== '' ? $url : null);
+      $url = trim((string) (
+          $card['media_url']
+          ?? $card['header_media']
+          ?? $card['url']
+          ?? ''
+      ));
+      // Prefer local stream when a stored path exists; otherwise use the remote/legacy URL.
+      $preview = $path !== ''
+          ? $mediaService->previewUrl($path)
+          : ($url !== '' ? $url : null);
 
       return array_merge($card, [
           'media_path' => $path,
           'media_url' => $url,
           'media_preview_url' => $preview,
-          'use_url' => (bool) ($card['use_url'] ?? false),
+          'use_url' => (bool) ($card['use_url'] ?? ($path === '' && $url !== '')),
       ]);
   })->values()->all();
 

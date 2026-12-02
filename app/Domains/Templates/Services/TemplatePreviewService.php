@@ -174,18 +174,26 @@ class TemplatePreviewService
                 ->filter(fn ($card) => is_array($card))
                 ->map(function (array $card): array {
                     $mediaPath = trim((string) ($card['media_path'] ?? ''));
+                    $resolvedUrl = $this->resolveMediaUrl(
+                        isset($card['media_url']) ? (string) $card['media_url'] : (
+                            isset($card['header_media']) ? (string) $card['header_media'] : (
+                                isset($card['url']) ? (string) $card['url'] : null
+                            )
+                        ),
+                    );
+
+                    // Prefer a public https URL (CDN / legacy host) when available — same as
+                    // standard header media — then fall back to the auth-gated stream route.
                     $media = null;
-                    if ($mediaPath !== '') {
+                    if (filled($resolvedUrl) && preg_match('#^https?://#i', (string) $resolvedUrl) === 1
+                        && ! str_contains((string) $resolvedUrl, '/templates/media/')) {
+                        $media = (string) $resolvedUrl;
+                    }
+                    if ($media === null && $mediaPath !== '') {
                         $media = $this->mediaService->previewUrl($mediaPath);
                     }
-                    if ($media === null) {
-                        $media = $this->resolveMediaUrl(
-                            isset($card['media_url']) ? (string) $card['media_url'] : (
-                                isset($card['header_media']) ? (string) $card['header_media'] : (
-                                    isset($card['url']) ? (string) $card['url'] : null
-                                )
-                            ),
-                        );
+                    if ($media === null && filled($resolvedUrl)) {
+                        $media = (string) $resolvedUrl;
                     }
 
                     $cardButtons = collect($card['buttons'] ?? [])

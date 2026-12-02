@@ -190,4 +190,87 @@ class TemplateDomainTest extends TestCase
 
         $this->assertSame('https://legacy.example.test/upload/images/promo.jpg', $preview['header_image']);
     }
+
+    public function test_carousel_preview_resolves_card_media_urls(): void
+    {
+        $template = Template::factory()->create([
+            'whatsapp_line_id' => $this->testLine->id,
+            'category' => 'MARKETING',
+            'payload' => array_merge(Template::defaultPayload(), [
+                'carousel' => [
+                    'enabled' => true,
+                    'body' => 'Pick a deal',
+                    'cards' => [
+                        [
+                            'header' => 'IMAGE',
+                            'body' => 'Card one',
+                            'media_path' => 'templates/headers/card-one.jpg',
+                            'media_url' => '',
+                            'buttons' => [['text' => 'Buy', 'type' => 'QUICK_REPLY', 'url' => '']],
+                        ],
+                        [
+                            'header' => 'VIDEO',
+                            'body' => 'Card two',
+                            'media_path' => null,
+                            'media_url' => 'https://cdn.example.test/card-two.mp4',
+                            'buttons' => [['text' => 'Buy', 'type' => 'QUICK_REPLY', 'url' => '']],
+                        ],
+                    ],
+                ],
+                'body' => ['text' => 'Pick a deal', 'samples' => []],
+            ]),
+        ]);
+
+        $preview = app(TemplatePreviewService::class)->forTemplate($template);
+
+        $this->assertTrue($preview['is_carousel']);
+        $this->assertSame('none', $preview['header_type']);
+        $this->assertCount(2, $preview['carousel_cards']);
+        $this->assertSame(
+            route('templates.media.show', ['path' => 'templates/headers/card-one.jpg']),
+            $preview['carousel_cards'][0]['media_url'],
+        );
+        $this->assertSame('https://cdn.example.test/card-two.mp4', $preview['carousel_cards'][1]['media_url']);
+
+        $options = app(TemplateRegistryService::class)->options($this->testLine);
+        $row = collect($options)->firstWhere('code', $template->code);
+
+        $this->assertNotNull($row);
+        $this->assertTrue($row['preview']['is_carousel']);
+        $this->assertCount(2, $row['preview']['carousel_cards']);
+        $this->assertSame(
+            route('templates.media.show', ['path' => 'templates/headers/card-one.jpg']),
+            $row['preview']['carousel_cards'][0]['media_url'],
+        );
+        $this->assertSame('https://cdn.example.test/card-two.mp4', $row['preview']['carousel_cards'][1]['media_url']);
+    }
+
+    public function test_carousel_preview_prefers_public_https_over_local_path(): void
+    {
+        $template = Template::factory()->create([
+            'whatsapp_line_id' => $this->testLine->id,
+            'payload' => array_merge(Template::defaultPayload(), [
+                'carousel' => [
+                    'enabled' => true,
+                    'body' => 'Offers',
+                    'cards' => [
+                        [
+                            'header' => 'IMAGE',
+                            'body' => 'Card',
+                            'media_path' => 'templates/headers/local.jpg',
+                            'media_url' => 'https://cdn.example.test/remote.jpg',
+                            'buttons' => [['text' => 'Go', 'type' => 'URL', 'url' => 'https://example.test']],
+                        ],
+                    ],
+                ],
+            ]),
+        ]);
+
+        $preview = app(TemplatePreviewService::class)->forTemplate($template);
+
+        $this->assertSame(
+            'https://cdn.example.test/remote.jpg',
+            $preview['carousel_cards'][0]['media_url'],
+        );
+    }
 }

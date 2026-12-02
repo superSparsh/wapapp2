@@ -3834,14 +3834,90 @@ function initInboxOutboundModals() {
         return '/images/templates/export.svg';
     };
 
+    const isUsableInboxPreviewMediaUrl = (url) => {
+        const value = String(url || '').trim();
+        if (!value || value === window.location.href) {
+            return false;
+        }
+
+        return (
+            value.startsWith('blob:') ||
+            value.startsWith('data:') ||
+            value.startsWith('http://') ||
+            value.startsWith('https://') ||
+            value.startsWith('/')
+        );
+    };
+
+    const renderInboxCarouselPreview = (cards) => {
+        const carouselEl = templatePreviewRoot.querySelector('[data-preview-carousel]');
+        const trackEl = templatePreviewRoot.querySelector('[data-preview-carousel-track]');
+        if (!carouselEl || !trackEl) {
+            return;
+        }
+
+        const list = Array.isArray(cards) ? cards : [];
+        carouselEl.classList.toggle('hidden', list.length === 0);
+        if (list.length === 0) {
+            trackEl.replaceChildren();
+            return;
+        }
+
+        trackEl.innerHTML = list
+            .map((card) => {
+                const header = String(card?.header || card?.header_type || 'IMAGE').toUpperCase();
+                const media =
+                    [
+                        card?.media_url,
+                        card?.media_preview_url,
+                        card?.header_media,
+                        card?.url,
+                    ].find((value) => isUsableInboxPreviewMediaUrl(value)) || '';
+                const bodyHtml = formatPreviewWhatsApp(
+                    substitutePreviewPlaceholders(card?.body || card?.body_text || '', {}) || 'Card body',
+                );
+                const buttons = (Array.isArray(card?.buttons) ? card.buttons : [])
+                    .filter((button) => String(button?.text || button?.title || '').trim() !== '')
+                    .map((button) => {
+                        const text = String(button?.text || button?.title || 'Button');
+                        return `
+                          <div class="flex items-center justify-center gap-1.5 py-1">
+                            <img src="${previewButtonIcon(button?.type)}" alt="" class="size-3.5 shrink-0" width="14" height="14">
+                            <span class="truncate text-[11px] font-medium text-link-green">${escapePreviewHtml(text)}</span>
+                          </div>`;
+                    })
+                    .join('');
+
+                let mediaHtml = `<div class="flex aspect-video w-full items-center justify-center bg-muted-surface text-[11px] text-text-muted">${header === 'VIDEO' ? 'Video' : 'Image'}</div>`;
+                if (isUsableInboxPreviewMediaUrl(media) && header === 'VIDEO') {
+                    mediaHtml = `<video src="${escapePreviewHtml(media)}" class="aspect-video w-full object-cover bg-muted-surface" muted playsinline preload="metadata"></video>`;
+                } else if (isUsableInboxPreviewMediaUrl(media)) {
+                    mediaHtml = `<img src="${escapePreviewHtml(media)}" alt="" class="aspect-video w-full object-cover bg-muted-surface">`;
+                }
+
+                return `
+                  <div class="wa-carousel-card flex w-[200px] shrink-0 flex-col overflow-hidden rounded-lg border border-border bg-white">
+                    ${mediaHtml}
+                    <div class="flex flex-1 flex-col gap-2 p-2">
+                      <p class="wa-preview-body line-clamp-3 text-xs leading-[1.4] text-text-body">${bodyHtml}</p>
+                      ${buttons ? `<div class="mt-auto flex flex-col border-t border-border/60 pt-1">${buttons}</div>` : ''}
+                    </div>
+                  </div>`;
+            })
+            .join('');
+    };
+
     const applyInboxTemplatePreview = (preview, params = {}) => {
         if (!templatePreviewRoot) {
             return;
         }
 
         const data = preview && typeof preview === 'object' ? preview : null;
-        const headerType = data?.header_type || 'none';
+        const carouselCards = Array.isArray(data?.carousel_cards) ? data.carousel_cards : [];
+        const isCarousel = Boolean(data?.is_carousel) || carouselCards.length > 0;
+        const headerType = isCarousel ? 'none' : (data?.header_type || 'none');
         const headerMediaVariable = String(data?.header_media_variable || '').trim();
+        const standardEl = templatePreviewRoot.querySelector('[data-preview-standard]');
         const headerImageEl = templatePreviewRoot.querySelector('[data-preview-header-image]');
         const headerVideoEl = templatePreviewRoot.querySelector('[data-preview-header-video]');
         const headerDocumentEl = templatePreviewRoot.querySelector('[data-preview-header-document]');
@@ -3854,14 +3930,20 @@ function initInboxOutboundModals() {
         const footerEl = templatePreviewRoot.querySelector('[data-preview-footer]');
         const buttonsEl = templatePreviewRoot.querySelector('[data-preview-buttons]');
         const dividerEl = templatePreviewRoot.querySelector('[data-preview-divider]');
+        const ltoEl = templatePreviewRoot.querySelector('[data-preview-lto]');
 
         const resolvedBody = data
             ? substitutePreviewPlaceholders(data.body || '', params)
             : 'Select a template to preview the message.';
-        const resolvedFooter = data ? substitutePreviewPlaceholders(data.footer || '', params) : '';
-        const resolvedHeaderText = data ? substitutePreviewPlaceholders(data.header_text || '', params) : '';
+        const resolvedFooter = data && !isCarousel
+            ? substitutePreviewPlaceholders(data.footer || '', params)
+            : '';
+        const resolvedHeaderText = data && !isCarousel
+            ? substitutePreviewPlaceholders(data.header_text || '', params)
+            : '';
 
-        const showVariable = headerMediaVariable !== ''
+        const showVariable = !isCarousel
+            && headerMediaVariable !== ''
             && ['image', 'video', 'document', 'audio'].includes(headerType);
         const showImage = headerType === 'image' && !!data?.header_image && !showVariable;
         const showVideo = headerType === 'video' && !!(data?.header_video || data?.header_image) && !showVariable;
@@ -3874,6 +3956,10 @@ function initInboxOutboundModals() {
         const showHeaderText = (headerType === 'text' || headerType === 'location') && (
             resolvedHeaderText.trim() !== '' || headerType === 'location'
         );
+
+        if (standardEl) {
+            standardEl.classList.toggle('hidden', isCarousel);
+        }
 
         if (headerVariableEl) {
             headerVariableEl.classList.toggle('hidden', !showVariable);
@@ -3930,22 +4016,27 @@ function initInboxOutboundModals() {
                 : resolvedHeaderText;
         }
 
+        if (ltoEl && isCarousel) {
+            ltoEl.classList.add('hidden');
+        }
+
         if (bodyEl) {
             bodyEl.innerHTML = formatPreviewWhatsApp(resolvedBody);
         }
 
         if (footerEl) {
             const footerValue = resolvedFooter.trim();
-            footerEl.classList.toggle('hidden', footerValue === '');
+            footerEl.classList.toggle('hidden', footerValue === '' || isCarousel);
             footerEl.textContent = footerValue;
         }
 
-        const buttons = Array.isArray(data?.buttons) ? data.buttons : [];
+        const buttons = isCarousel ? [] : (Array.isArray(data?.buttons) ? data.buttons : []);
         if (dividerEl) {
-            dividerEl.classList.toggle('hidden', buttons.length === 0);
+            dividerEl.classList.toggle('hidden', buttons.length === 0 || isCarousel);
         }
 
         if (buttonsEl) {
+            buttonsEl.classList.toggle('hidden', isCarousel);
             buttonsEl.replaceChildren();
             buttons.forEach((button) => {
                 const text = String(button?.text || '').trim();
@@ -3972,6 +4063,8 @@ function initInboxOutboundModals() {
                 buttonsEl.appendChild(row);
             });
         }
+
+        renderInboxCarouselPreview(isCarousel ? carouselCards : []);
     };
 
     const collectTemplateParams = () => {

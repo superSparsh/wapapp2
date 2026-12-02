@@ -576,7 +576,13 @@ class TemplateLivePreview {
         this.carouselTrack.innerHTML = list
             .map((card) => {
                 const header = String(card.header || card.header_type || 'IMAGE').toUpperCase();
-                const media = card.media_url || card.header_media || card.url || '';
+                const media =
+                    [
+                        card.media_url,
+                        card.media_preview_url,
+                        card.header_media,
+                        card.url,
+                    ].find((value) => isUsableMediaPreviewUrl(value)) || '';
                 const body = applyWhatsAppFormatting(card.body || card.body_text || '') || 'Card body';
                 const buttons = (card.buttons || [])
                     .filter((button) => (button.text || button.title || '').trim())
@@ -645,7 +651,7 @@ function collectCarouselState(root) {
             (isUsableMediaPreviewUrl(cardEl.dataset.previewUrl) ? cardEl.dataset.previewUrl : '') ||
             readElementMediaSrc(cardEl.querySelector('[data-carousel-media-image]')) ||
             readElementMediaSrc(cardEl.querySelector('[data-carousel-media-video]')) ||
-            (useUrl && isUsableMediaPreviewUrl(mediaUrl) ? mediaUrl : '') ||
+            (isUsableMediaPreviewUrl(mediaUrl) ? mediaUrl : '') ||
             '';
         const body = cardEl.querySelector('textarea[name*="[body]"]')?.value || '';
         const buttons = Array.from(cardEl.querySelectorAll('[data-carousel-button]'))
@@ -659,7 +665,8 @@ function collectCarouselState(root) {
         return {
             header,
             media_path: mediaPath,
-            media_url: useUrl ? mediaUrl : previewUrl || mediaUrl,
+            media_url: useUrl ? mediaUrl || previewUrl : previewUrl || mediaUrl,
+            media_preview_url: previewUrl,
             body,
             buttons,
         };
@@ -2667,7 +2674,10 @@ function initCarouselBuilder(scheduleUpdate) {
 
     const mediaFields = (card, index) => {
         const useUrl = Boolean(card.use_url);
-        const previewUrl = card.media_preview_url || (!useUrl ? '' : card.media_url) || '';
+        const previewUrl =
+            [card.media_preview_url, card.media_url, card.header_media, card.url].find((value) =>
+                isUsableMediaPreviewUrl(value),
+            ) || '';
         const isVideo = String(card.header || 'IMAGE').toUpperCase() === 'VIDEO';
         const accept = isVideo ? 'video/mp4,video/3gpp' : 'image/png,image/jpeg';
         const hint = isVideo ? 'Only .mp4 or .3gp (max 16 MB)' : 'Only .png or .jpg (max 5 MB)';
@@ -2712,8 +2722,12 @@ function initCarouselBuilder(scheduleUpdate) {
 
     const renderCard = (card, index) => {
         const removeDisabled = !canRemove();
+        const cardPreviewUrl =
+            [card.media_preview_url, card.media_url, card.header_media, card.url].find((value) =>
+                isUsableMediaPreviewUrl(value),
+            ) || '';
         return `
-      <div class="flex flex-col gap-3 rounded-lg border border-divider p-4" data-carousel-card data-preview-url="${escapeHtml(card.media_preview_url || '')}">
+      <div class="flex flex-col gap-3 rounded-lg border border-divider p-4" data-carousel-card data-preview-url="${escapeHtml(cardPreviewUrl)}">
         <div class="flex items-center justify-between">
           <p class="text-sm font-semibold text-text-body">Card ${index + 1}</p>
           <button

@@ -108,7 +108,14 @@ class TemplateRegistryService
                         'header_audio' => $preview['header_audio'] ?? null,
                         'header_media_path' => $preview['header_media_path'] ?? null,
                         'header_media_url' => $preview['header_media_url'] ?? null,
+                        'header_media_variable' => $preview['header_media_variable'] ?? null,
                         'buttons' => is_array($preview['buttons'] ?? null) ? $preview['buttons'] : [],
+                        'is_carousel' => (bool) ($preview['is_carousel'] ?? false),
+                        'carousel_cards' => is_array($preview['carousel_cards'] ?? null)
+                            ? $preview['carousel_cards']
+                            : [],
+                        'preview_kind' => (string) ($preview['preview_kind'] ?? 'standard'),
+                        'lto_offer' => is_array($preview['lto_offer'] ?? null) ? $preview['lto_offer'] : null,
                     ],
                 ];
             })

@@ -54,6 +54,27 @@
   if (! empty($previewDefaults['is_carousel']) && filled($payload['carousel']['body'] ?? null)) {
       $previewDefaults['body'] = $payload['carousel']['body'];
   }
+  // Ensure live preview JS always has a usable media URL per card (path → stream, or remote URL).
+  if (! empty($previewDefaults['carousel_cards']) && is_array($previewDefaults['carousel_cards'])) {
+      $previewDefaults['carousel_cards'] = collect($previewDefaults['carousel_cards'])
+          ->map(function ($card) {
+              if (! is_array($card)) {
+                  return $card;
+              }
+              $media = $card['media_url']
+                  ?? $card['media_preview_url']
+                  ?? $card['header_media']
+                  ?? $card['url']
+                  ?? null;
+              if (filled($media)) {
+                  $card['media_url'] = $media;
+              }
+
+              return $card;
+          })
+          ->values()
+          ->all();
+  }
 @endphp
 
 <x-layouts.app :title="$title . ' - WapApp'" active="templates.index" :suppress-validation-toasts="true">
