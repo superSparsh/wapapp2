@@ -53,6 +53,8 @@ use App\Domains\Team\Http\Middleware\EnsureTeamPermission;
 use App\Domains\Team\Http\Middleware\LogTeamMemberMutations;
 use App\Domains\Team\Http\Middleware\RedirectTeamMemberDashboard;
 use App\Domains\Templates\Console\Commands\DeleteSoftDeletedTemplates;
+use App\Domains\Templates\Console\Commands\ExportCarouselPayloadsCommand;
+use App\Domains\Templates\Console\Commands\ImportCarouselPayloadsCommand;
 use App\Domains\Templates\Console\Commands\ResubmitFailedOptInTemplatesCommand;
 use App\Domains\Templates\Console\Commands\SubmitPendingTemplates;
 use App\Domains\Templates\Console\Commands\SyncTemplateStatuses;
@@ -232,6 +234,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ResubmitFailedOptInTemplatesCommand::class,
         SyncTemplateStatuses::class,
         DeleteSoftDeletedTemplates::class,
+        ExportCarouselPayloadsCommand::class,
+        ImportCarouselPayloadsCommand::class,
         RetryFailedDeliveriesCommand::class,
         ReplayInboundWebhookEventsCommand::class,
         PruneInboundWebhookEventsCommand::class,
