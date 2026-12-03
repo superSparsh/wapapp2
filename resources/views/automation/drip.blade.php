@@ -30,6 +30,7 @@
       >
         <x-slot:actions>
           <x-ui.bulk-actions-bar />
+          <x-automation.create-with-ai type="drip" />
           <a
             href="{{ route('automation.drip.create') }}"
             class="fd-btn inline-flex shrink-0 items-center justify-center gap-2 rounded bg-green-500 px-4 py-3 text-sm font-semibold leading-[1.5] text-primary-2 transition-opacity hover:opacity-90"

@@ -49,6 +49,7 @@
             <img src="{{ asset('images/automation/refresh-2.svg') }}" alt="" class="size-4" width="16" height="16">
             Refresh
           </a>
+          <x-automation.create-with-ai type="chatbot" />
           <button
             type="button"
             id="open-create-modal-btn"

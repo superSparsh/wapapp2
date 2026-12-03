@@ -9,6 +9,7 @@ use App\Domains\AiBot\Http\Controllers\KnowledgeBaseController;
 use App\Domains\AiBot\Http\Controllers\OpenAiKeyController;
 use App\Domains\Audience\Http\Controllers\PublicEmbeddedFormController;
 use App\Domains\Audience\Http\Controllers\PublicUnsubscribeController;
+use App\Domains\Automation\Http\Controllers\AutomationAiCreateController;
 use App\Domains\AutomationEvents\Http\Controllers\AutomationEventController;
 use App\Domains\Chatbot\Http\Controllers\ChatbotBuilderSupportController;
 use App\Domains\Chatbot\Http\Controllers\ChatbotFlowBuilderController;
@@ -182,6 +183,8 @@ Route::middleware(['tenancy.session', 'auth:web,team', '2fa', 'team.redirect-das
     });
 
     Route::get('/api/search', GlobalSearchController::class)->name('search');
+
+    Route::post('/automation/ai-create', AutomationAiCreateController::class)->name('automation.ai-create');
 
     Route::middleware('team.owner')->group(function () {
         Route::prefix('dashboard')->group(function () {

@@ -90,6 +90,11 @@ return [
     'tittu_gateway' => [
         'url' => rtrim((string) env('TITTU_GATEWAY_URL', 'https://gateway.tittu.in'), '/'),
         'status_token' => env('TITTU_GATEWAY_STATUS_TOKEN'),
+        /**
+         * Platform-wide gateway key for product features (e.g. Create with AI).
+         * Separate from per-tenant AI Assistant provider keys.
+         */
+        'api_key' => env('TITTU_GATEWAY_API_KEY'),
     ],
 
     'whatsapp_meta_pricing' => [
