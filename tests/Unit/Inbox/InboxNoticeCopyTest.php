@@ -28,6 +28,7 @@ class InboxNoticeCopyTest extends TestCase
     {
         return [
             'user preferences' => ['User preferences', 'text', 'marketing message preferences'],
+            'user preferences bracket' => ['[USER_PREFERENCES message]', null, 'marketing message preferences'],
             'unsupported raw' => ['unsupported', 'text', 'does not share with businesses'],
             'unsupported bracket' => ['[UNSUPPORTED message]', null, 'does not share with businesses'],
             'unknown type' => ['', 'unknown', 'does not share with businesses'],

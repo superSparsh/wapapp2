@@ -61,6 +61,10 @@ final class InboxNoticeCopy
             return match ($inner) {
                 'UNSUPPORTED', 'UNKNOWN' => self::UNSUPPORTED,
                 'SYSTEM' => self::GENERIC_SYSTEM,
+                'USER_PREFERENCES', 'USER PREFERENCES', 'USERPREFERENCES' => self::USER_PREFERENCES,
+                'REQUEST_WELCOME', 'REQUEST WELCOME' => self::REQUEST_WELCOME,
+                'USER_CHANGED_NUMBER', 'USER CHANGED NUMBER' => self::USER_CHANGED_NUMBER,
+                'USER_IDENTITY_CHANGED', 'USER IDENTITY CHANGED', 'USER_CHANGED_USER_ID' => self::USER_IDENTITY_CHANGED,
                 'IMAGE' => 'Photo received.',
                 'VIDEO' => 'Video received.',
                 'AUDIO', 'VOICE', 'PTT' => 'Voice / audio message received.',
@@ -103,8 +107,11 @@ final class InboxNoticeCopy
         if (
             $compact === 'user preferences'
             || $compact === 'user preference'
+            || $compact === 'userpreferences'
             || $compact === 'user requested to stop marketing messages'
             || $compact === 'user requested to resume marketing messages'
+            || str_contains($normalized, 'user_preferences')
+            || str_contains($compact, 'user preferences message')
         ) {
             return self::USER_PREFERENCES;
         }

@@ -1800,8 +1800,11 @@ function inboxNoticeCopy(body, messageType) {
     if (
         compact === 'user preferences' ||
         compact === 'user preference' ||
+        compact === 'userpreferences' ||
         compact === 'user requested to stop marketing messages' ||
-        compact === 'user requested to resume marketing messages'
+        compact === 'user requested to resume marketing messages' ||
+        raw.toLowerCase().includes('user_preferences') ||
+        compact.includes('user preferences message')
     ) {
         return USER_PREFERENCES;
     }
@@ -1847,9 +1850,13 @@ function inboxNoticeCopy(body, messageType) {
 
     const bracket = raw.match(/^\[([A-Za-z0-9_ -]+) message\]$/i);
     if (bracket) {
-        const inner = String(bracket[1] || '').toUpperCase();
+        const inner = String(bracket[1] || '').toUpperCase().replace(/\s+/g, '_');
         if (inner === 'UNSUPPORTED' || inner === 'UNKNOWN') return UNSUPPORTED;
         if (inner === 'SYSTEM') return GENERIC_SYSTEM;
+        if (inner === 'USER_PREFERENCES' || inner === 'USERPREFERENCES') return USER_PREFERENCES;
+        if (inner === 'REQUEST_WELCOME') return REQUEST_WELCOME;
+        if (inner === 'USER_CHANGED_NUMBER') return USER_CHANGED_NUMBER;
+        if (inner === 'USER_IDENTITY_CHANGED' || inner === 'USER_CHANGED_USER_ID') return USER_IDENTITY_CHANGED;
         if (inner === 'IMAGE') return 'Photo received.';
         if (inner === 'VIDEO') return 'Video received.';
         if (inner === 'AUDIO' || inner === 'VOICE' || inner === 'PTT') return 'Voice / audio message received.';
