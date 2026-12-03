@@ -21,14 +21,14 @@ use Illuminate\Validation\ValidationException;
 class AutomationAiCreateService
 {
     /**
-     * Safe builder node types for AI drafts (no external APIs / AI keys required).
+     * Only node types that are enabled in the chatbot builder palette
+     * (and safe for AI drafts — no commented-out / unreliable nodes).
      */
     private const ALLOWED_CHATBOT_NODE_TYPES = [
         'welcomeMessage',
         'interactiveMessage',
         'waitForResponse',
         'delay',
-        'typingIndicator',
         'templateMessage',
         'jumpToStep',
     ];
@@ -163,30 +163,30 @@ Follow the customer's description closely:
 - Ask only for info they need (name, city, budget, issue, etc.) when relevant.
 - End each useful path with a clear next step (thank you / team will contact / how to continue).
 
-Allowed node types ONLY:
+Use ONLY these enabled builder node types (do NOT use typingIndicator or dateTimeCondition — they are disabled in the product):
 1) welcomeMessage — data: {label, messageType:"text", triggerKeyword, welcomeMessage}
    - Exactly one entry welcomeMessage with a sensible triggerKeyword from the use case (e.g. hi, book, price, support).
    - Other welcomeMessage reply nodes must use triggerKeyword "".
-2) typingIndicator — data: {label, delaySeconds} (2-4)
-3) delay — data: {label, delaySeconds} (3-20)
-4) waitForResponse — data: {label, variableName}
-5) interactiveMessage — data: {label, interactiveType:"button", bodyText, buttons:[{id,title}]}
+2) delay — data: {label, delaySeconds} (3-20) — optional short pause between steps
+3) waitForResponse — data: {label, variableName}
+4) interactiveMessage — data: {label, interactiveType:"button", bodyText, buttons:[{id,title}]}
    - Max 3 buttons. ids short snake_case. Wire each button with edge sourceHandle = button id.
-6) templateMessage — data: {label, messageType:"template", templateId, templateCode, template_name}
+5) templateMessage — data: {label, messageType:"template", templateId, templateCode, template_name}
    - {$templateRule}
    - Template quick replies use sourceHandle "reply-0", "reply-1", ...
-7) jumpToStep — data: {label, targetNodeId} (existing node id only; useful to return to main menu)
+6) jumpToStep — data: {label, targetNodeId} (existing node id only; useful to return to main menu)
 
 Structure for a satisfying draft:
-- greeting that matches the business → short typing → main choices from the description → each branch with helpful copy → wait-for-reply where collecting info → polite closing.
+- greeting that matches the business → main choices from the description → each branch with helpful copy → wait-for-reply where collecting info → polite closing.
+- Optional short delay between steps is fine; never use typingIndicator.
 - 6 to 12 nodes. Keep wiring correct and simple. No broken branches.
 - Every node: unique id, type, position {x,y}, data.
 - Edges: {id, source, target, sourceHandle, targetHandle:"default", type:"default"}.
 - CRITICAL: every node except end/jump targets must be wired. No orphan nodes.
 - Every interactiveMessage button MUST have exactly one outgoing edge (sourceHandle = that button id).
-- Linear steps (welcome/typing/delay/wait/template) MUST have a default outgoing edge to the next step.
+- Linear steps (welcome/delay/wait/template) MUST have a default outgoing edge to the next step.
 - Non-button steps: sourceHandle "default". Layout left-to-right (x += ~300), branches change y.
-- Do NOT invent node types like httpRequest, functionCall, naturalLanguage, mediaMessage, carousel.
+- Do NOT invent disabled or complex node types (typingIndicator, dateTimeCondition, httpRequest, functionCall, naturalLanguage, mediaMessage, carousel).
 - Prefer a complete helpful conversation over a clever but empty skeleton.
 PROMPT;
     }
@@ -467,6 +467,14 @@ PROMPT;
             }
 
             $type = (string) ($rawNode['type'] ?? '');
+            // Map disabled palette nodes to a safe substitute when the model still emits them.
+            if ($type === 'typingIndicator') {
+                $type = 'delay';
+                $rawNode['data'] = array_merge(
+                    is_array($rawNode['data'] ?? null) ? $rawNode['data'] : [],
+                    ['label' => 'Short pause', 'delaySeconds' => 3],
+                );
+            }
             if (! in_array($type, self::ALLOWED_CHATBOT_NODE_TYPES, true)) {
                 continue;
             }
@@ -1031,10 +1039,6 @@ PROMPT;
                 'label' => $this->clip((string) ($data['label'] ?? 'Delay'), 60) ?: 'Delay',
                 'delaySeconds' => max(3, min(30, (int) ($data['delaySeconds'] ?? $data['delay_seconds'] ?? 5))),
             ],
-            'typingIndicator' => [
-                'label' => $this->clip((string) ($data['label'] ?? 'Typing'), 60) ?: 'Typing',
-                'delaySeconds' => max(2, min(5, (int) ($data['delaySeconds'] ?? $data['delay_seconds'] ?? 3))),
-            ],
             'templateMessage' => $this->sanitizeTemplateData($data, $templatesById),
             'jumpToStep' => [
                 'label' => $this->clip((string) ($data['label'] ?? 'Jump'), 60) ?: 'Jump',
@@ -1160,15 +1164,9 @@ PROMPT;
                 ],
             ],
             [
-                'id' => 'typing_1',
-                'type' => 'typingIndicator',
-                'position' => ['x' => 360, 'y' => 180],
-                'data' => ['label' => 'Typing', 'delaySeconds' => 2],
-            ],
-            [
                 'id' => 'menu_1',
                 'type' => 'interactiveMessage',
-                'position' => ['x' => 660, 'y' => 180],
+                'position' => ['x' => 360, 'y' => 180],
                 'data' => [
                     'label' => 'Main menu',
                     'interactiveType' => 'button',
@@ -1183,7 +1181,7 @@ PROMPT;
             [
                 'id' => 'info_reply',
                 'type' => 'welcomeMessage',
-                'position' => ['x' => 980, 'y' => 40],
+                'position' => ['x' => 680, 'y' => 40],
                 'data' => [
                     'label' => 'Info',
                     'messageType' => 'text',
@@ -1194,7 +1192,7 @@ PROMPT;
             [
                 'id' => 'help_ask',
                 'type' => 'welcomeMessage',
-                'position' => ['x' => 980, 'y' => 220],
+                'position' => ['x' => 680, 'y' => 220],
                 'data' => [
                     'label' => 'Ask details',
                     'messageType' => 'text',
@@ -1205,13 +1203,13 @@ PROMPT;
             [
                 'id' => 'help_wait',
                 'type' => 'waitForResponse',
-                'position' => ['x' => 1280, 'y' => 220],
+                'position' => ['x' => 980, 'y' => 220],
                 'data' => ['label' => 'Wait for details', 'variableName' => 'customer_details'],
             ],
             [
                 'id' => 'help_reply',
                 'type' => 'welcomeMessage',
-                'position' => ['x' => 1580, 'y' => 220],
+                'position' => ['x' => 1280, 'y' => 220],
                 'data' => [
                     'label' => 'Details received',
                     'messageType' => 'text',
@@ -1222,7 +1220,7 @@ PROMPT;
             [
                 'id' => 'agent_reply',
                 'type' => 'welcomeMessage',
-                'position' => ['x' => 980, 'y' => 400],
+                'position' => ['x' => 680, 'y' => 400],
                 'data' => [
                     'label' => 'Human handoff',
                     'messageType' => 'text',
@@ -1233,13 +1231,12 @@ PROMPT;
         ];
 
         $edges = [
-            ['id' => 'e1', 'source' => 'welcome_1', 'target' => 'typing_1', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
-            ['id' => 'e2', 'source' => 'typing_1', 'target' => 'menu_1', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
-            ['id' => 'e3', 'source' => 'menu_1', 'target' => 'info_reply', 'sourceHandle' => 'info', 'targetHandle' => 'default', 'type' => 'default'],
-            ['id' => 'e4', 'source' => 'menu_1', 'target' => 'help_ask', 'sourceHandle' => 'help', 'targetHandle' => 'default', 'type' => 'default'],
-            ['id' => 'e5', 'source' => 'help_ask', 'target' => 'help_wait', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
-            ['id' => 'e6', 'source' => 'help_wait', 'target' => 'help_reply', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
-            ['id' => 'e7', 'source' => 'menu_1', 'target' => 'agent_reply', 'sourceHandle' => 'agent', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e1', 'source' => 'welcome_1', 'target' => 'menu_1', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e2', 'source' => 'menu_1', 'target' => 'info_reply', 'sourceHandle' => 'info', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e3', 'source' => 'menu_1', 'target' => 'help_ask', 'sourceHandle' => 'help', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e4', 'source' => 'help_ask', 'target' => 'help_wait', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e5', 'source' => 'help_wait', 'target' => 'help_reply', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e6', 'source' => 'menu_1', 'target' => 'agent_reply', 'sourceHandle' => 'agent', 'targetHandle' => 'default', 'type' => 'default'],
         ];
 
         if ($templatesById !== []) {

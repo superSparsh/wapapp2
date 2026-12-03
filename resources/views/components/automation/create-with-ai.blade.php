@@ -31,7 +31,7 @@
       aria-labelledby="automation-ai-create-title"
       data-modal
     >
-      <div class="w-full max-w-md rounded-t-[20px] bg-elevated p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-xl sm:p-6 sm:pb-6">
+      <div class="relative w-full max-w-md rounded-t-[20px] bg-elevated p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-xl sm:p-6 sm:pb-6">
         <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" aria-hidden="true"></div>
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
@@ -72,11 +72,22 @@
             <button
               type="button"
               data-automation-ai-submit
-              class="min-h-11 rounded-lg bg-green-500 px-4 py-2.5 text-sm font-semibold text-white"
+              class="min-h-11 rounded-lg bg-green-500 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               Generate draft
             </button>
           </div>
+        </div>
+
+        <div
+          id="automation-ai-loader"
+          class="absolute inset-0 z-20 hidden flex-col items-center justify-center gap-3 rounded-t-[20px] bg-elevated/90 px-6 text-center sm:rounded-xl"
+          aria-live="polite"
+          aria-busy="true"
+        >
+          <span class="inline-block size-9 animate-spin rounded-full border-2 border-green-500 border-t-transparent" aria-hidden="true"></span>
+          <p class="text-sm font-semibold text-text-primary">Generating draft…</p>
+          <p class="text-xs text-text-muted">Please wait. Don’t click anything else.</p>
         </div>
       </div>
     </div>
@@ -90,7 +101,10 @@
         var promptEl = document.getElementById('automation-ai-prompt');
         var errorEl = document.getElementById('automation-ai-error');
         var statusEl = document.getElementById('automation-ai-status');
+        var loaderEl = document.getElementById('automation-ai-loader');
         var titleEl = modal ? modal.querySelector('[data-automation-ai-title]') : null;
+        var submitBtn = modal ? modal.querySelector('[data-automation-ai-submit]') : null;
+        var cancelBtns = modal ? modal.querySelectorAll('[data-automation-ai-cancel]') : [];
         var activeType = 'chatbot';
         var submitting = false;
         var endpoint = @json(route('automation.ai-create'));
@@ -122,6 +136,24 @@
           statusEl.classList.remove('hidden');
         }
 
+        function setLoading(isLoading) {
+          submitting = isLoading;
+          if (loaderEl) {
+            loaderEl.classList.toggle('hidden', !isLoading);
+            loaderEl.classList.toggle('flex', isLoading);
+          }
+          if (promptEl) promptEl.disabled = isLoading;
+          if (submitBtn) {
+            submitBtn.disabled = isLoading;
+            submitBtn.textContent = isLoading ? 'Generating…' : 'Generate draft';
+          }
+          cancelBtns.forEach(function (btn) {
+            btn.disabled = isLoading;
+            btn.classList.toggle('pointer-events-none', isLoading);
+            btn.classList.toggle('opacity-40', isLoading);
+          });
+        }
+
         function openModal() {
           if (!modal) return;
           modal.classList.remove('hidden');
@@ -132,18 +164,20 @@
         }
 
         function closeModal() {
-          if (!modal) return;
+          if (!modal || submitting) return;
           modal.classList.add('hidden');
           modal.classList.remove('flex');
         }
 
         function openFor(type) {
+          if (submitting) return;
           activeType = type || 'chatbot';
           var label = activeType === 'drip' ? 'drip campaign' : (activeType === 'flow' ? 'WhatsApp flow' : 'chatbot');
           if (titleEl) titleEl.textContent = 'Create ' + label + ' with AI';
           if (promptEl) promptEl.value = '';
           setError('');
           setStatus('');
+          setLoading(false);
           openModal();
         }
 
@@ -168,9 +202,9 @@
             return;
           }
 
-          submitting = true;
           setError('');
-          setStatus('Generating draft…');
+          setStatus('');
+          setLoading(true);
 
           fetch(endpoint, {
             method: 'POST',
@@ -194,8 +228,8 @@
                 var msg = result.payload.message
                   || (result.payload.errors && result.payload.errors.prompt && result.payload.errors.prompt[0])
                   || 'Unable to create with AI.';
+                setLoading(false);
                 setError(msg);
-                setStatus('');
                 return;
               }
 
@@ -203,14 +237,13 @@
               setStatus(result.payload.message || 'Draft ready. Opening editor…');
               if (editUrl) {
                 window.location.href = editUrl;
+                return;
               }
+              setLoading(false);
             })
             .catch(function () {
+              setLoading(false);
               setError('Network error. Please try again.');
-              setStatus('');
-            })
-            .finally(function () {
-              submitting = false;
             });
         });
 
@@ -219,6 +252,13 @@
             if (e.target === modal) closeModal();
           });
         }
+
+        document.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape' && submitting) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }, true);
       })();
     </script>
   @endonce
