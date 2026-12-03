@@ -328,7 +328,7 @@ PROMPT;
     {
         $templateRule = $templates === []
             ? 'No approved templates are available. Do NOT create templateMessage nodes — use welcomeMessage text steps instead.'
-            : 'You MAY use templateMessage only with templateId values from the provided approved template list.';
+            : 'You MAY use templateMessage only with templateId / exact name / code from the provided approved template list. If the customer names a template in the prompt, prefer that matching approved template.';
 
         return <<<PROMPT
 You design WhatsApp drip marketing sequences (time-delayed campaigns), NOT chatbots and NOT WhatsApp Flow forms.
@@ -344,10 +344,13 @@ Allowed node types ONLY:
 2) delay — data: {label, delay_seconds} (use seconds; e.g. 3600=1 hour, 86400=1 day)
 3) templateMessage — data: {label, messageType:"template", templateId, templateCode, template_name}
    - {$templateRule}
+   - Never invent a template name that is not in the approved list.
 
 Sequence rules:
-- Build a linear drip: message → delay → message → delay → ... (3 to 8 nodes).
-- First node should be a welcome/intro message. Do not use interactive menus or waitForResponse.
+- Build a linear drip: message/template → delay → message/template → ... (3 to 8 nodes).
+- If the customer asks to use a named WhatsApp template, use templateMessage for that step.
+- Otherwise welcomeMessage text steps are fine.
+- Do not use interactive menus or waitForResponse.
 - Wire every step with edges using sourceHandle "default".
 - Every node needs unique id, type, position {x,y}, data.
 - Do NOT invent chatbot-only nodes (interactiveMessage, waitForResponse, jumpToStep, typingIndicator).
@@ -2094,17 +2097,9 @@ PROMPT;
     {
         $templateId = (int) ($data['templateId'] ?? $data['template_id'] ?? 0);
         if ($templateId <= 0 || ! isset($templatesById[$templateId])) {
-            // Try match by code/name against catalog.
             $code = trim((string) ($data['templateCode'] ?? $data['template_code'] ?? ''));
-            $name = trim((string) ($data['template_name'] ?? $data['templateName'] ?? ''));
-            foreach ($templatesById as $id => $template) {
-                if (($code !== '' && strcasecmp((string) $template['code'], $code) === 0)
-                    || ($name !== '' && strcasecmp((string) $template['name'], $name) === 0)
-                ) {
-                    $templateId = $id;
-                    break;
-                }
-            }
+            $name = trim((string) ($data['template_name'] ?? $data['templateName'] ?? $data['label'] ?? ''));
+            $templateId = $this->resolveTemplateIdFromCatalog($templatesById, $code, $name);
         }
 
         if ($templateId <= 0 || ! isset($templatesById[$templateId])) {
@@ -2121,6 +2116,43 @@ PROMPT;
             'template_code' => (string) ($template['code'] ?? ''),
             'template_name' => (string) ($template['name'] ?? ''),
         ];
+    }
+
+    /**
+     * Match approved templates by id/code/exact name, then by contains.
+     *
+     * @param  array<int, array<string, mixed>>  $templatesById
+     */
+    private function resolveTemplateIdFromCatalog(array $templatesById, string $code, string $name): int
+    {
+        $code = trim($code);
+        $name = trim($name);
+        if ($code === '' && $name === '') {
+            return 0;
+        }
+
+        foreach ($templatesById as $id => $template) {
+            if ($code !== '' && strcasecmp((string) ($template['code'] ?? ''), $code) === 0) {
+                return (int) $id;
+            }
+            if ($name !== '' && strcasecmp((string) ($template['name'] ?? ''), $name) === 0) {
+                return (int) $id;
+            }
+        }
+
+        if ($name === '') {
+            return 0;
+        }
+
+        $needle = strtolower($name);
+        foreach ($templatesById as $id => $template) {
+            $candidate = strtolower(trim((string) ($template['name'] ?? '')));
+            if ($candidate !== '' && (str_contains($candidate, $needle) || str_contains($needle, $candidate))) {
+                return (int) $id;
+            }
+        }
+
+        return 0;
     }
 
     /**
