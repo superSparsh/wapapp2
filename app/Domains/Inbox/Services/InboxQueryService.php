@@ -102,7 +102,12 @@ class InboxQueryService
         $stoppedVariants = Contact::stoppedPhoneVariantSet($rows->pluck('contact_phone'));
 
         $items = $rows->values()->map(function (Conversation $conversation, int $index) use ($stoppedVariants): array {
-            $preview = InboxPresenter::preview($conversation->latestMessage?->body);
+            $latest = $conversation->latestMessage;
+            $preview = InboxPresenter::preview(
+                $latest?->body,
+                80,
+                $latest?->message_type?->value ?? (is_string($latest?->message_type) ? $latest->message_type : null),
+            );
             $stopped = false;
             foreach (PhoneNormalizer::lookupVariants($conversation->contact_phone) as $variant) {
                 if (isset($stoppedVariants[$variant])) {

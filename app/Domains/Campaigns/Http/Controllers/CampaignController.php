@@ -7,6 +7,7 @@ namespace App\Domains\Campaigns\Http\Controllers;
 use App\Domains\Campaigns\Http\Requests\StoreCampaignRequest;
 use App\Domains\Campaigns\Services\CampaignPresenter;
 use App\Domains\Campaigns\Services\CampaignServiceAdapter;
+use App\Domains\Campaigns\Services\CampaignWalletGuard;
 use App\Enums\CampaignStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
@@ -19,6 +20,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class CampaignController extends Controller
 {
@@ -130,6 +132,19 @@ class CampaignController extends Controller
             : $this->adapter->create($data);
         $campaign = $campaign->fresh(['whatsappLine', 'template', 'audience']);
 
+        // Audience-sized wallet estimate before send-now or schedule.
+        try {
+            app(CampaignWalletGuard::class)->assertCanLaunch($campaign);
+        } catch (HttpExceptionInterface $exception) {
+            $wizard = $request->session()->get('campaign_wizard', []);
+            $wizard['draft_id'] = $campaign->id;
+            $request->session()->put('campaign_wizard', $wizard);
+
+            return redirect()
+                ->route('campaigns.create.step', 6)
+                ->with('error', $exception->getMessage() ?: 'Insufficient wallet balance for this campaign.');
+        }
+
         if (! $sendNow && $campaign->scheduled_at && $campaign->status === CampaignStatus::Draft) {
             $campaign->update(['status' => CampaignStatus::Scheduled]);
             $campaign = $campaign->fresh(['whatsappLine', 'template', 'audience']);
@@ -148,7 +163,13 @@ class CampaignController extends Controller
                     ->with('error', 'Campaign saved, but no subscribed contacts were found in the selected audience.');
             }
 
-            $this->adapter->launch($campaign);
+            try {
+                $this->adapter->launch($campaign);
+            } catch (HttpExceptionInterface $exception) {
+                return redirect()
+                    ->route('campaigns.show', $campaign)
+                    ->with('error', $exception->getMessage() ?: 'Unable to launch campaign.');
+            }
         }
 
         $request->session()->forget('campaign_wizard');

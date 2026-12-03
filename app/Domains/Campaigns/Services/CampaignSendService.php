@@ -40,15 +40,18 @@ class CampaignSendService
         abort_if($campaign->whatsappLine === null, 422, 'Campaign WhatsApp Phone Number is required.');
         abort_if($campaign->template === null, 422, 'Campaign template is required.');
 
+        if ($campaign->total_recipients === 0 && $campaign->getEffectiveAudienceIds() !== []) {
+            app(CampaignService::class)->populateRecipients($campaign);
+            $campaign->refresh();
+        }
+
+        // Audience-sized estimate must fit in wallet before any send jobs are queued.
+        app(CampaignWalletGuard::class)->assertCanLaunch($campaign);
+
         try {
             app(\App\Domains\Alerts\Services\AlertDispatcher::class)->lowWallet(context: 'campaign_start');
         } catch (Throwable $e) {
             Log::warning('Low wallet alert at campaign start failed', ['error' => $e->getMessage()]);
-        }
-
-        if ($campaign->total_recipients === 0 && $campaign->getEffectiveAudienceIds() !== []) {
-            app(CampaignService::class)->populateRecipients($campaign);
-            $campaign->refresh();
         }
 
         $campaign->update([

@@ -93,6 +93,23 @@
       </div>
 
       <p id="schedule-error" class="hidden text-sm font-medium text-red-500"></p>
+      @if (session('error'))
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium leading-[1.4] text-red-700">
+          {{ session('error') }}
+        </div>
+      @endif
+      @php $walletCheck = $walletCheck ?? null; @endphp
+      @if (is_array($walletCheck) && empty($walletCheck['sufficient']))
+        <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm leading-[1.4] text-red-700">
+          <p class="font-semibold">Wallet alert</p>
+          <p class="mt-1">{{ $walletCheck['message'] ?? 'Wallet balance is lower than the estimated campaign cost.' }}</p>
+          <p class="mt-2 text-text-muted">
+            Recipients: {{ number_format((int) ($walletCheck['recipients'] ?? 0)) }}
+            · Estimated: ₹{{ number_format((float) ($walletCheck['total_cost'] ?? 0), 2) }}
+            · Wallet: ₹{{ number_format((float) ($walletCheck['balance'] ?? 0), 2) }}
+          </p>
+        </div>
+      @endif
       @error('send_mode') <p class="text-sm font-medium text-red-500">{{ $message }}</p> @enderror
       @error('audience_id')
         <p class="text-sm font-medium text-red-500">

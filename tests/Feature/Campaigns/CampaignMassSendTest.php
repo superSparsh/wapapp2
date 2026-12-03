@@ -10,6 +10,7 @@ use App\Enums\CampaignStatus;
 use App\Models\Campaign;
 use App\Models\CampaignRecipient;
 use App\Models\Template;
+use App\Models\WalletAccount;
 use App\Models\WhatsappLine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -52,6 +53,7 @@ class CampaignMassSendTest extends TestCase
         ]);
 
         CampaignRecipient::factory()->for($campaign)->pending()->count(5)->create();
+        WalletAccount::query()->firstOrCreate([], ['balance' => 1000, 'currency' => 'INR']);
 
         app(CampaignSendService::class)->queueCampaign($campaign);
 
@@ -72,6 +74,7 @@ class CampaignMassSendTest extends TestCase
             'template_id' => $template->id,
         ]);
         CampaignRecipient::factory()->for($campaign)->pending()->count(2)->create();
+        WalletAccount::query()->firstOrCreate([], ['balance' => 1000, 'currency' => 'INR']);
 
         app(CampaignSendService::class)->queueCampaign($campaign);
 

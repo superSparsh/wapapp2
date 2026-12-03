@@ -115,6 +115,10 @@
           :template-type="$costEstimate['template_type']"
           :currency="$costEstimate['currency']"
           :category-rates="$costEstimate['category_rates']"
+          :wallet-balance="$costEstimate['wallet_balance'] ?? null"
+          :wallet-sufficient="$costEstimate['wallet_sufficient'] ?? true"
+          :wallet-shortfall="$costEstimate['wallet_shortfall'] ?? 0"
+          :wallet-message="$costEstimate['wallet_message'] ?? null"
         />
       </div>
     </div>

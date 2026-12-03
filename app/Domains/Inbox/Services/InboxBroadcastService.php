@@ -178,6 +178,11 @@ class InboxBroadcastService
             && ($interactivePreview['body'] ?? '') !== ''
         ) {
             $displayBody = (string) $interactivePreview['body'];
+        } else {
+            $displayBody = InboxPresenter::displayBody(
+                $displayBody,
+                $message->message_type?->value ?? (is_string($message->message_type) ? $message->message_type : null),
+            );
         }
 
         return [
@@ -224,7 +229,12 @@ class InboxBroadcastService
             'name' => InboxPresenter::threadTitle($conversation->contact_name, $phone),
             'phone' => $phone,
             'time' => InboxPresenter::relativeTime($conversation->last_message_at),
-            'preview' => InboxPresenter::preview($conversation->latestMessage?->body),
+            'preview' => InboxPresenter::preview(
+                $conversation->latestMessage?->body,
+                80,
+                $conversation->latestMessage?->message_type?->value
+                    ?? (is_string($conversation->latestMessage?->message_type) ? $conversation->latestMessage->message_type : null),
+            ),
             'unread' => (int) $conversation->unread_count,
             'assignee' => $this->assigneeLabel($conversation),
             'ai_enabled' => $conversation->response_type?->isAi() ?? false,

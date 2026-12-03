@@ -88,15 +88,20 @@ final class InboxPresenter
         return $date->format('j F Y');
     }
 
-    public static function preview(?string $body, int $limit = 80): string
+    public static function preview(?string $body, int $limit = 80, ?string $messageType = null): string
     {
-        $body = trim((string) $body);
+        $body = InboxNoticeCopy::display($body, $messageType);
 
         if ($body === '') {
             return '';
         }
 
         return Str::limit($body, $limit);
+    }
+
+    public static function displayBody(?string $body, ?string $messageType = null): string
+    {
+        return InboxNoticeCopy::display($body, $messageType);
     }
 
     public static function threadTitle(?string $name, ?string $phone): string

@@ -181,6 +181,10 @@ class CampaignService
             ? CampaignStatus::Paused
             : CampaignStatus::Sending;
 
+        if ($newStatus === CampaignStatus::Sending) {
+            app(CampaignWalletGuard::class)->assertCanLaunch($campaign);
+        }
+
         $campaign->update(['status' => $newStatus]);
 
         try {

@@ -1776,29 +1776,123 @@ function appendInboxWaRichMessage(parent, options = {}) {
     parent.appendChild(card);
 }
 
+function inboxNoticeCopy(body, messageType) {
+    const raw = String(body || '').trim();
+    const type = String(messageType || '').trim().toLowerCase();
+    const compact = raw.toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+    const USER_PREFERENCES = 'This contact updated their marketing message preferences on WhatsApp (they stopped or resumed promotional messages). No reply is needed.';
+    const UNSUPPORTED = 'This contact sent a message that WhatsApp does not share with businesses (for example a poll, view-once, edit, or disappearing message). The content is not available here.';
+    const UNKNOWN = 'WhatsApp sent an update that is not a regular chat message. The content is not available here.';
+    const USER_CHANGED_NUMBER = 'This contact changed their WhatsApp phone number.';
+    const USER_IDENTITY_CHANGED = "This contact's WhatsApp identity was updated.";
+    const REQUEST_WELCOME = 'This contact opened the chat and is ready to message you.';
+    const REACTION_REMOVED = 'This contact removed their reaction.';
+    const GENERIC_SYSTEM = 'WhatsApp system update for this chat. This is not a message from the contact.';
+
+    if (raw === '' && (type === 'unsupported' || type === 'unknown')) {
+        return UNSUPPORTED;
+    }
+    if (raw === '' && type === 'system') {
+        return GENERIC_SYSTEM;
+    }
+
+    if (
+        compact === 'user preferences' ||
+        compact === 'user preference' ||
+        compact === 'user requested to stop marketing messages' ||
+        compact === 'user requested to resume marketing messages'
+    ) {
+        return USER_PREFERENCES;
+    }
+
+    if (
+        compact === 'unsupported' ||
+        compact === 'unsupported message' ||
+        compact === 'unsupported message type' ||
+        compact === 'message type unknown' ||
+        compact.startsWith('unsupported message') ||
+        compact.includes('message type is not currently supported') ||
+        compact.includes('message type is currently not supported')
+    ) {
+        return UNSUPPORTED;
+    }
+
+    if (compact === 'unknown' || compact === 'unknown message') {
+        return UNKNOWN;
+    }
+
+    if (
+        compact === 'user changed number' ||
+        compact.includes('changed their phone number') ||
+        compact.includes('user changed number')
+    ) {
+        return USER_CHANGED_NUMBER;
+    }
+
+    if (
+        compact === 'user identity changed' ||
+        compact === 'user changed user id'
+    ) {
+        return USER_IDENTITY_CHANGED;
+    }
+
+    if (compact === 'request welcome') {
+        return REQUEST_WELCOME;
+    }
+
+    if (compact === 'reaction removed') {
+        return REACTION_REMOVED;
+    }
+
+    const bracket = raw.match(/^\[([A-Za-z0-9_ -]+) message\]$/i);
+    if (bracket) {
+        const inner = String(bracket[1] || '').toUpperCase();
+        if (inner === 'UNSUPPORTED' || inner === 'UNKNOWN') return UNSUPPORTED;
+        if (inner === 'SYSTEM') return GENERIC_SYSTEM;
+        if (inner === 'IMAGE') return 'Photo received.';
+        if (inner === 'VIDEO') return 'Video received.';
+        if (inner === 'AUDIO' || inner === 'VOICE' || inner === 'PTT') return 'Voice / audio message received.';
+        if (inner === 'DOCUMENT') return 'Document received.';
+        if (inner === 'STICKER') return 'Sticker received.';
+        if (inner === 'LOCATION') return 'Location shared.';
+        if (inner === 'CONTACT' || inner === 'CONTACTS') return 'Contact card shared.';
+        if (inner === 'REACTION') return 'Reaction received.';
+        if (inner === 'ORDER') return 'Order update received.';
+        return `WhatsApp sent a special update (${bracket[1]}). This is not a normal text message.`;
+    }
+
+    if (type === 'unsupported' || type === 'unknown') {
+        return UNSUPPORTED;
+    }
+
+    return raw;
+}
+
 function messageDisplayBody(message) {
     if (!message || typeof message !== 'object') {
         return '';
     }
 
+    const messageType = String(message.message_type || 'text');
     const direct = String(message.body || '').trim();
     if (direct !== '') {
-        return direct;
+        return inboxNoticeCopy(direct, messageType);
     }
 
     const text = message.text;
     if (typeof text === 'string' && text.trim() !== '') {
-        return text.trim();
+        return inboxNoticeCopy(text.trim(), messageType);
     }
 
     if (text && typeof text === 'object') {
         const nested = String(text.body || text.text || '').trim();
         if (nested !== '') {
-            return nested;
+            return inboxNoticeCopy(nested, messageType);
         }
     }
 
-    return '';
+    return inboxNoticeCopy('', messageType);
 }
 
 function inboxApiErrorMessage(payload, fallback) {

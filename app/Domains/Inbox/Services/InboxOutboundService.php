@@ -486,7 +486,13 @@ class InboxOutboundService
         }
 
         // Legacy parity: low wallet blocks free-form, but templates / opt-in / payment still go out.
-        if ($messageType !== MessageType::Template && $messageType !== MessageType::System) {
+        // Partner API templates are an exception — block when wallet is empty/negative.
+        $walletSource = strtolower((string) (($metadata ?? [])['wallet_source'] ?? ''));
+        $isApiSend = $walletSource === 'api' || (bool) (($metadata ?? [])['api_send'] ?? false);
+
+        if ($isApiSend) {
+            $this->assertApiWalletAllowsSend();
+        } elseif ($messageType !== MessageType::Template && $messageType !== MessageType::System) {
             $this->assertWalletAllowsSend();
             $metadata = array_merge([
                 'billable' => true,
@@ -735,6 +741,20 @@ class InboxOutboundService
                 'Insufficient wallet balance (₹%s). Please recharge to at least ₹%s to send messages.',
                 number_format($balance, 2),
                 number_format($minBalance, 2),
+            ),
+        );
+    }
+
+    private function assertApiWalletAllowsSend(): void
+    {
+        $balance = $this->walletService->lockedBalance();
+
+        abort_if(
+            $balance <= 0,
+            422,
+            sprintf(
+                'Insufficient wallet balance (₹%s). Recharge the wallet before sending API messages.',
+                number_format($balance, 2),
             ),
         );
     }

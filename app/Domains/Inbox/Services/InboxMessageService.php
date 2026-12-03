@@ -172,6 +172,11 @@ class InboxMessageService
             && ($interactivePreview['body'] ?? '') !== ''
         ) {
             $displayBody = (string) $interactivePreview['body'];
+        } else {
+            $displayBody = InboxPresenter::displayBody(
+                $displayBody,
+                $message->message_type?->value ?? (is_string($message->message_type) ? $message->message_type : null),
+            );
         }
 
         return [

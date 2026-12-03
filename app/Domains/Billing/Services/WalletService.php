@@ -46,6 +46,22 @@ class WalletService
         return (float) $this->account()->balance;
     }
 
+    /**
+     * Read wallet balance under a row lock (serializes concurrent API/send checks).
+     */
+    public function lockedBalance(): float
+    {
+        return (float) DB::transaction(function (): float {
+            $wallet = WalletAccount::query()->lockForUpdate()->first();
+            if ($wallet === null) {
+                $wallet = $this->account();
+                $wallet = WalletAccount::query()->whereKey($wallet->id)->lockForUpdate()->firstOrFail();
+            }
+
+            return round((float) $wallet->balance, 2);
+        });
+    }
+
     public function paginateTransactions(
         ?string $search = null,
         int $perPage = 25,

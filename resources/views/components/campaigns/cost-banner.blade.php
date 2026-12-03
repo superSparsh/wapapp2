@@ -7,6 +7,10 @@
     'templateType' => 'Marketing',
     'currency' => 'INR',
     'categoryRates' => [],
+    'walletBalance' => null,
+    'walletSufficient' => true,
+    'walletShortfall' => 0,
+    'walletMessage' => null,
 ])
 
 @php
@@ -28,7 +32,18 @@
     Plan: <span data-cost-plan>{{ $planName !== '' ? $planName : 'Current plan' }}</span><br>
     Per Message Cost: <span data-cost-unit>{{ $formatMoney($unitCost) }}</span><br>
     Total Estimated Cost: <span data-cost-total>{{ $formatMoney($totalCost) }}</span>
+    @if ($walletBalance !== null)
+      <br>Wallet Balance: <span data-cost-wallet>{{ $formatMoney($walletBalance) }}</span>
+    @endif
   </p>
+  @if ($walletSufficient === false)
+    <div class="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm leading-[1.4] text-red-700" data-cost-wallet-alert>
+      {{ $walletMessage ?: 'Wallet balance is lower than the estimated campaign cost. Please recharge before sending.' }}
+      @if ((float) $walletShortfall > 0)
+        <span class="mt-1 block font-semibold">Shortfall: {{ $formatMoney($walletShortfall) }}</span>
+      @endif
+    </div>
+  @endif
   <div class="my-2.5 h-px rounded-full bg-text-muted"></div>
   <p class="text-sm font-bold leading-[1.4] text-text-body">Selected Template:</p>
   <p class="mt-2.5 text-sm leading-[1.4] text-text-muted" data-cost-template-name>

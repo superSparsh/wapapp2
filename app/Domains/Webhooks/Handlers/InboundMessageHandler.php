@@ -91,7 +91,19 @@ class InboundMessageHandler
             $parsedReply['metadata']['context_message_id'] = $contextMessageId;
             $parsedReply['metadata']['contextMessageId'] = $contextMessageId;
         }
-        $body = $parsedReply['body'];
+        $inboundType = strtoupper((string) ($item['Type'] ?? $item['type'] ?? 'TEXT'));
+        // Only rewrite known WhatsApp/BSP notice types — leave normal chat text as-is.
+        if (in_array($inboundType, ['UNSUPPORTED', 'UNKNOWN', 'SYSTEM', 'REQUEST_WELCOME', 'USER_PREFERENCES'], true)
+            || \App\Domains\Inbox\Support\InboxNoticeCopy::display($parsedReply['body']) !== trim((string) $parsedReply['body'])
+        ) {
+            $body = \App\Domains\Inbox\Support\InboxNoticeCopy::forInboundType(
+                $inboundType,
+                $parsedReply['body'],
+            );
+            $parsedReply['body'] = $body;
+        } else {
+            $body = $parsedReply['body'];
+        }
 
         if ($from === '' || $to === '' || $messageId === '') {
             throw new \RuntimeException('Inbound message payload is missing From, To, or MessageId.');
@@ -359,6 +371,16 @@ class InboundMessageHandler
 
             $itemText = $plainMessageText ?? $this->extractReadableText($item);
             $mediaMeta = $this->extractRichMediaMetadata($type, is_array($item) ? $item : null, $itemText);
+
+            if (in_array($type, ['UNSUPPORTED', 'UNKNOWN', 'SYSTEM', 'REQUEST_WELCOME', 'USER_PREFERENCES'], true)) {
+                return [
+                    'body' => \App\Domains\Inbox\Support\InboxNoticeCopy::forInboundType($type, $itemText),
+                    'is_interactive' => false,
+                    'metadata' => array_merge($mediaMeta['metadata'], [
+                        'whatsapp_notice_type' => strtolower($type),
+                    ]),
+                ];
+            }
 
             return [
                 'body' => $mediaMeta['caption'] !== ''

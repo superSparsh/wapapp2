@@ -200,7 +200,8 @@ class DirectMessageService
 
     private function assertWalletCanSend(): void
     {
-        $balance = round($this->walletService->balance(), 2);
+        // Locked read so burst API traffic cannot all pass on a stale positive balance.
+        $balance = $this->walletService->lockedBalance();
 
         if ($balance <= 0) {
             throw ValidationException::withMessages([

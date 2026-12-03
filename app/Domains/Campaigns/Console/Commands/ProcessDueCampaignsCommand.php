@@ -37,8 +37,18 @@ class ProcessDueCampaignsCommand extends Command
                 ->get();
 
             foreach ($due as $campaign) {
-                $sendService->queueCampaign($campaign);
-                $total++;
+                try {
+                    $sendService->queueCampaign($campaign);
+                    $total++;
+                } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $exception) {
+                    // Keep Scheduled so it retries after recharge; do not mark Sending.
+                    $this->warn(sprintf(
+                        'Skipped campaign #%d (%s): %s',
+                        $campaign->id,
+                        $campaign->name,
+                        $exception->getMessage(),
+                    ));
+                }
             }
 
             $reconciled += $sendService->reconcileStuckSendingCampaigns();

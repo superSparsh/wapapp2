@@ -167,7 +167,9 @@ class TemplateWalletChargeService
                         ?? $source,
                 ],
                 idempotencyKey: $idempotencyKey,
-                allowNegative: true,
+                // API direct messages must not dig the wallet further negative.
+                // Other sources keep overdraft so delivery charges still settle after send races.
+                allowNegative: $source !== 'api',
             );
 
             // Merge wallet flags onto the latest DB metadata (media upload may have

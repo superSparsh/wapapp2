@@ -25,6 +25,7 @@ class CampaignPresenter
         private readonly CampaignVariableGridService $variableGridService,
         private readonly CampaignCostCalculator $costCalculator,
         private readonly SubscriptionService $subscriptionService,
+        private readonly CampaignWalletGuard $walletGuard,
     ) {}
 
     /**
@@ -180,6 +181,7 @@ class CampaignPresenter
             ? strtoupper((string) $selectedTemplate->category)
             : TemplateCategoryCatalog::MARKETING;
         $estimate = $this->costCalculator->estimateFor($recipients, $category);
+        $wallet = $this->walletGuard->evaluateForRecipients($recipients, $category);
         $planSummary = $this->subscriptionService->subscriptionSummary();
         $categoryRates = $this->costCalculator->categoryRatesInr();
 
@@ -196,6 +198,10 @@ class CampaignPresenter
                 'template_type' => TemplateCategoryCatalog::label($category) ?: $category,
                 'category_rates' => $categoryRates,
                 'conversion_price' => $this->costCalculator->conversionPrice(),
+                'wallet_balance' => $wallet['balance'],
+                'wallet_sufficient' => $wallet['sufficient'],
+                'wallet_shortfall' => $wallet['shortfall'],
+                'wallet_message' => $wallet['message'],
             ],
         ];
     }
@@ -305,16 +311,34 @@ class CampaignPresenter
         $savedVars = is_array($wizardData['template_variables'] ?? null)
             ? $wizardData['template_variables']
             : [];
+        $category = TemplateCategoryCatalog::MARKETING;
+        $templateName = '';
 
         if ($templateId) {
             $template = Template::query()->with('variables')->find($templateId);
             if ($template instanceof Template) {
                 $previewData = $this->previewService->forTemplate($template, $savedVars, keepPlaceholders: true);
+                $category = strtoupper((string) ($template->category ?? TemplateCategoryCatalog::MARKETING));
+                $templateName = (string) $template->name;
             }
         }
 
+        $recipients = $this->subscribedRecipientCount($wizardData);
+        $wallet = $this->walletGuard->evaluateForRecipients($recipients, $category);
+
         return [
             'previewData' => $previewData,
+            'walletCheck' => [
+                'recipients' => $wallet['recipients'],
+                'unit_cost' => $wallet['unit_cost'],
+                'total_cost' => $wallet['total_cost'],
+                'balance' => $wallet['balance'],
+                'sufficient' => $wallet['sufficient'],
+                'shortfall' => $wallet['shortfall'],
+                'message' => $wallet['message'],
+                'template_name' => $templateName,
+                'template_type' => TemplateCategoryCatalog::label($category) ?: $category,
+            ],
         ];
     }
 }
