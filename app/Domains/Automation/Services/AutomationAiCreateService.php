@@ -5,20 +5,32 @@ declare(strict_types=1);
 namespace App\Domains\Automation\Services;
 
 use App\Domains\AiBot\Services\Providers\TittuGatewayProvider;
+use App\Domains\AiBot\Support\AiTestBotUserMessage;
 use App\Domains\Chatbot\Services\ChatbotFlowService;
 use App\Domains\Drip\Services\DripCampaignService;
+use App\Domains\Templates\Enums\TemplateStatus;
 use App\Domains\WhatsappFlow\Services\WhatsappFlowService;
 use App\Models\ChatbotFlow;
 use App\Models\DripCampaign;
+use App\Models\Template;
 use App\Models\WhatsappFlow;
+use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class AutomationAiCreateService
 {
+    /**
+     * Safe builder node types for AI drafts (no external APIs / AI keys required).
+     */
     private const ALLOWED_CHATBOT_NODE_TYPES = [
         'welcomeMessage',
-        'waitForResponse',
         'interactiveMessage',
+        'waitForResponse',
+        'delay',
+        'typingIndicator',
+        'templateMessage',
+        'jumpToStep',
     ];
 
     public function __construct(
@@ -64,22 +76,42 @@ class AutomationAiCreateService
     private function generateDraft(string $type, string $prompt): array
     {
         $apiKey = $this->platformTittuApiKey();
+        $templates = $type === 'chatbot' ? $this->availableTemplates() : [];
 
         $system = match ($type) {
-            'chatbot' => $this->chatbotSystemPrompt(),
+            'chatbot' => $this->chatbotSystemPrompt($templates),
             'drip' => $this->simpleDraftSystemPrompt('WhatsApp drip marketing campaign'),
             default => $this->simpleDraftSystemPrompt('WhatsApp Flows form (Meta WhatsApp Flow)'),
         };
 
-        $result = $this->tittuGateway->chat([
-            ['role' => 'system', 'content' => $system],
-            ['role' => 'user', 'content' => $prompt],
-        ], [
-            'api_key' => $apiKey,
-            'model' => (string) config('automation-ai.model', 'auto'),
-            'temperature' => 0.35,
-            'max_tokens' => $type === 'chatbot' ? 2200 : 400,
-        ]);
+        $userContent = $type === 'chatbot'
+            ? $this->chatbotUserPrompt($prompt, $templates)
+            : $prompt;
+
+        try {
+            $result = $this->tittuGateway->chat([
+                ['role' => 'system', 'content' => $system],
+                ['role' => 'user', 'content' => $userContent],
+            ], [
+                'api_key' => $apiKey,
+                'model' => (string) config('automation-ai.model', 'auto'),
+                'temperature' => $type === 'chatbot' ? 0.45 : 0.3,
+                'max_tokens' => $type === 'chatbot' ? 3500 : 400,
+            ]);
+        } catch (\Throwable $exception) {
+            $this->throwIfAiUnavailable($exception);
+
+            Log::warning('Automation AI draft generation failed', [
+                'type' => $type,
+                'error' => $exception->getMessage(),
+            ]);
+
+            return [
+                'name' => $this->fallbackName($type, $prompt),
+                'summary' => $this->clip($prompt, 400),
+                'flow' => null,
+            ];
+        }
 
         $text = trim((string) ($result['text'] ?? ''));
         $parsed = $this->parseJsonObject($text);
@@ -87,43 +119,142 @@ class AutomationAiCreateService
         if ($parsed === null) {
             return [
                 'name' => $this->fallbackName($type, $prompt),
-                'summary' => $text !== '' ? mb_substr($text, 0, 400) : 'AI draft created from your prompt.',
+                'summary' => $text !== '' ? mb_substr($text, 0, 400) : $this->clip($prompt, 400),
                 'flow' => null,
             ];
         }
 
+        $flow = is_array($parsed['flow'] ?? null) ? $parsed['flow'] : null;
+        // If the model returned metadata but no usable graph, one focused retry helps quality.
+        if ($type === 'chatbot' && (! is_array($flow) || ! is_array($flow['nodes'] ?? null) || $flow['nodes'] === [])) {
+            $flow = $this->retryChatbotFlowOnly($apiKey, $prompt, $templates, (string) ($parsed['name'] ?? ''), (string) ($parsed['summary'] ?? ''));
+        }
+
         return [
             'name' => (string) ($parsed['name'] ?? $this->fallbackName($type, $prompt)),
-            'summary' => (string) ($parsed['summary'] ?? ''),
-            'flow' => is_array($parsed['flow'] ?? null) ? $parsed['flow'] : null,
+            'summary' => (string) ($parsed['summary'] ?? $this->clip($prompt, 400)),
+            'flow' => $flow,
         ];
     }
 
-    private function chatbotSystemPrompt(): string
+    /**
+     * @param  list<array<string, mixed>>  $templates
+     */
+    private function chatbotSystemPrompt(array $templates): string
     {
-        return <<<'PROMPT'
-You design WhatsApp chatbot conversation drafts for a flow builder.
+        $templateRule = $templates === []
+            ? 'No approved templates are available. Do NOT create templateMessage nodes.'
+            : 'You MAY use templateMessage nodes only with templateId values from the provided approved template list. Use a template only when it clearly fits the customer goal (offer, booking confirm, reminder, etc.).';
+
+        return <<<PROMPT
+You are an expert WhatsApp chatbot designer for Indian businesses.
+Your job: turn the customer's description into a ready-to-edit chatbot draft that feels custom-built for THEIR use case — so they feel satisfied when they open the canvas.
+
 Return ONLY valid JSON (no markdown, no code fences) with keys:
-- name: short English title (max 60 chars)
-- summary: 1-2 sentence plain-English outline
-- flow: object with nodes (array), edges (array), viewport {x,y,zoom}
+- name: short title matching the use case (max 60 chars)
+- summary: 1-2 sentences describing what this bot does for the end customer
+- flow: { nodes: [], edges: [], viewport: {x,y,zoom} }
+
+Follow the customer's description closely:
+- Cover the goals, options, questions, tone, and language they asked for.
+- If they write in Hindi / Hinglish / English, write ALL customer-facing messages in that same language.
+- Use their business context (product, service, city, pricing ask, lead capture, support, booking, etc.) in the copy — do not invent a generic support bot.
+- Menu buttons and branch replies must match the description (not generic Yes/No unless they asked for that).
+- Ask only for info they need (name, city, budget, issue, etc.) when relevant.
+- End each useful path with a clear next step (thank you / team will contact / how to continue).
 
 Allowed node types ONLY:
 1) welcomeMessage — data: {label, messageType:"text", triggerKeyword, welcomeMessage}
-   - First node MUST be welcomeMessage with a non-empty triggerKeyword (e.g. "hi" or a topic word).
-2) waitForResponse — data: {label, variableName}
-3) interactiveMessage — data: {label, interactiveType:"button", bodyText, buttons:[{id,title}]}
-   - Max 3 buttons. Button id must be short snake_case. Wire each button with an edge using sourceHandle = button id.
+   - Exactly one entry welcomeMessage with a sensible triggerKeyword from the use case (e.g. hi, book, price, support).
+   - Other welcomeMessage reply nodes must use triggerKeyword "".
+2) typingIndicator — data: {label, delaySeconds} (2-4)
+3) delay — data: {label, delaySeconds} (3-20)
+4) waitForResponse — data: {label, variableName}
+5) interactiveMessage — data: {label, interactiveType:"button", bodyText, buttons:[{id,title}]}
+   - Max 3 buttons. ids short snake_case. Wire each button with edge sourceHandle = button id.
+6) templateMessage — data: {label, messageType:"template", templateId, templateCode, template_name}
+   - {$templateRule}
+   - Template quick replies use sourceHandle "reply-0", "reply-1", ...
+7) jumpToStep — data: {label, targetNodeId} (existing node id only; useful to return to main menu)
 
-Rules:
-- 3 to 8 nodes total.
-- Every node needs unique string id, type, position {x,y}, and data.
-- Connect nodes with edges: {id, source, target, sourceHandle, targetHandle:"default", type:"default"}.
-- For non-button steps use sourceHandle "default".
-- Lay nodes left-to-right (x increases by ~320).
-- Write realistic WhatsApp message copy matching the user prompt.
-- Do not invent other node types.
+Structure for a satisfying draft:
+- greeting that matches the business → short typing → main choices from the description → each branch with helpful copy → wait-for-reply where collecting info → polite closing.
+- 6 to 12 nodes. Keep wiring correct and simple. No broken branches.
+- Every node: unique id, type, position {x,y}, data.
+- Edges: {id, source, target, sourceHandle, targetHandle:"default", type:"default"}.
+- Non-button steps: sourceHandle "default". Layout left-to-right (x += ~300), branches change y.
+- Do NOT invent node types like httpRequest, functionCall, naturalLanguage, mediaMessage, carousel.
+- Prefer a complete helpful conversation over a clever but empty skeleton.
 PROMPT;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $templates
+     */
+    private function chatbotUserPrompt(string $prompt, array $templates): string
+    {
+        $parts = [
+            'Build a WhatsApp chatbot draft from this customer description.',
+            'Make it feel tailored to this exact request — not a generic template.',
+            '',
+            'CUSTOMER DESCRIPTION:',
+            $prompt,
+            '',
+            'Remember: match language, goals, menu options, and collected fields to the description.',
+            'The draft stays disabled (draft). Focus on excellent canvas content.',
+        ];
+
+        if ($templates !== []) {
+            $parts[] = '';
+            $parts[] = 'Approved templates you may optionally use (templateMessage only with these ids):';
+            $parts[] = json_encode($templates, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        }
+
+        return implode("\n", $parts);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $templates
+     * @return array<string, mixed>|null
+     */
+    private function retryChatbotFlowOnly(string $apiKey, string $prompt, array $templates, string $name, string $summary): ?array
+    {
+        $hintName = $name !== '' ? $name : 'Chatbot';
+        $hintSummary = $summary !== '' ? $summary : $this->clip($prompt, 240);
+
+        try {
+            $result = $this->tittuGateway->chat([
+                ['role' => 'system', 'content' => $this->chatbotSystemPrompt($templates)],
+                ['role' => 'user', 'content' => implode("\n", [
+                    'Your previous answer missed a usable flow.graph.nodes array.',
+                    'Return ONLY JSON with keys name, summary, flow — and flow MUST include nodes + edges.',
+                    'Name: '.$hintName,
+                    'Summary: '.$hintSummary,
+                    '',
+                    $this->chatbotUserPrompt($prompt, $templates),
+                ])],
+            ], [
+                'api_key' => $apiKey,
+                'model' => (string) config('automation-ai.model', 'auto'),
+                'temperature' => 0.35,
+                'max_tokens' => 3500,
+            ]);
+        } catch (\Throwable $exception) {
+            $this->throwIfAiUnavailable($exception);
+
+            Log::warning('Automation AI chatbot flow retry failed', [
+                'error' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        $parsed = $this->parseJsonObject(trim((string) ($result['text'] ?? '')));
+        if (! is_array($parsed) || ! is_array($parsed['flow'] ?? null)) {
+            return null;
+        }
+
+        return $parsed['flow'];
     }
 
     private function simpleDraftSystemPrompt(string $label): string
@@ -135,6 +266,49 @@ Return ONLY valid JSON with keys:
 - summary: 1-2 sentence plain-English outline of what the automation should do
 No markdown. No code fences.
 PROMPT;
+    }
+
+    /**
+     * @return list<array{id: int, name: string, code: string, category: string, preview: string, buttons: list<string>}>
+     */
+    private function availableTemplates(): array
+    {
+        try {
+            $rows = Template::query()
+                ->where('status', TemplateStatus::Approved)
+                ->orderByDesc('updated_at')
+                ->limit(12)
+                ->get(['id', 'name', 'code', 'category', 'payload', 'body_preview']);
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($rows as $template) {
+            $buttons = [];
+            $payloadButtons = is_array($template->payload['buttons'] ?? null) ? $template->payload['buttons'] : [];
+            foreach ($payloadButtons as $button) {
+                if (! is_array($button)) {
+                    continue;
+                }
+                $text = trim((string) ($button['text'] ?? $button['title'] ?? ''));
+                $type = strtoupper((string) ($button['type'] ?? 'QUICK_REPLY'));
+                if ($text !== '' && str_contains($type, 'QUICK_REPLY')) {
+                    $buttons[] = $text;
+                }
+            }
+
+            $out[] = [
+                'id' => (int) $template->id,
+                'name' => (string) $template->name,
+                'code' => (string) ($template->whatsappCode() ?: $template->code),
+                'category' => (string) ($template->category ?? ''),
+                'preview' => $this->clip((string) ($template->body_preview ?? ''), 160),
+                'buttons' => array_slice($buttons, 0, 3),
+            ];
+        }
+
+        return $out;
     }
 
     private function platformTittuApiKey(): string
@@ -150,6 +324,48 @@ PROMPT;
     }
 
     /**
+     * Surface provider cooldown / exhaustion clearly in the Create with AI popup.
+     */
+    private function throwIfAiUnavailable(\Throwable $exception): void
+    {
+        $raw = $this->exceptionErrorText($exception);
+        if ($raw === '' || ! AiTestBotUserMessage::isProviderUnavailable($raw)) {
+            return;
+        }
+
+        $seconds = AiTestBotUserMessage::extractCooldownSeconds($raw);
+        $message = 'AI is in cooldown phase right now. Please try again in a little while.';
+        if ($seconds !== null && $seconds > 0) {
+            $message = 'AI is in cooldown phase right now. Please try again in about '
+                .AiTestBotUserMessage::formatDuration($seconds)
+                .'.';
+        }
+
+        throw ValidationException::withMessages([
+            'prompt' => $message,
+        ]);
+    }
+
+    private function exceptionErrorText(\Throwable $exception): string
+    {
+        $parts = [$exception->getMessage()];
+
+        if ($exception instanceof RequestException) {
+            $parts[] = (string) $exception->response?->body();
+        }
+
+        $previous = $exception->getPrevious();
+        if ($previous instanceof \Throwable) {
+            $parts[] = $previous->getMessage();
+            if ($previous instanceof RequestException) {
+                $parts[] = (string) $previous->response?->body();
+            }
+        }
+
+        return trim(implode("\n", array_filter($parts)));
+    }
+
+    /**
      * @param  array<string, mixed>|null  $flowData
      * @return array{type: string, name: string, summary: string, edit_url: string, id: string}
      */
@@ -161,10 +377,16 @@ PROMPT;
             'created_by' => auth('web')->id() ?? auth('team')->id(),
         ]);
 
-        $graph = $this->sanitizeChatbotFlow($flowData)
-            ?? $this->fallbackChatbotFlow($name, $summary !== '' ? $summary : $prompt);
+        $templatesById = [];
+        foreach ($this->availableTemplates() as $template) {
+            $templatesById[(int) $template['id']] = $template;
+        }
 
-        $this->chatbotFlowService->saveLegacyFlowData($flow, $graph);
+        $graph = $this->sanitizeChatbotFlow($flowData, $templatesById)
+            ?? $this->fallbackChatbotFlow($name, $summary !== '' ? $summary : $prompt, $templatesById);
+
+        // Keep draft — do not auto-enable after AI create.
+        $this->chatbotFlowService->saveDraftFlowData($flow, $graph);
 
         return [
             'type' => 'chatbot',
@@ -216,9 +438,10 @@ PROMPT;
 
     /**
      * @param  array<string, mixed>|null  $flowData
+     * @param  array<int, array<string, mixed>>  $templatesById
      * @return array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>, viewport: array{x: int, y: int, zoom: float}}|null
      */
-    private function sanitizeChatbotFlow(?array $flowData): ?array
+    private function sanitizeChatbotFlow(?array $flowData, array $templatesById): ?array
     {
         if ($flowData === null) {
             return null;
@@ -236,12 +459,16 @@ PROMPT;
         $index = 0;
 
         foreach ($rawNodes as $rawNode) {
-            if (! is_array($rawNode) || $index >= 10) {
+            if (! is_array($rawNode) || $index >= 12) {
                 continue;
             }
 
             $type = (string) ($rawNode['type'] ?? '');
             if (! in_array($type, self::ALLOWED_CHATBOT_NODE_TYPES, true)) {
+                continue;
+            }
+
+            if ($type === 'templateMessage' && $templatesById === []) {
                 continue;
             }
 
@@ -251,14 +478,18 @@ PROMPT;
             }
 
             $data = is_array($rawNode['data'] ?? null) ? $rawNode['data'] : [];
-            $data = $this->sanitizeNodeData($type, $data);
+            $data = $this->sanitizeNodeData($type, $data, $templatesById);
+            if ($data === null) {
+                continue;
+            }
+
             if ($type === 'welcomeMessage' && trim((string) ($data['triggerKeyword'] ?? '')) !== '') {
                 $hasTrigger = true;
             }
 
             $position = is_array($rawNode['position'] ?? null) ? $rawNode['position'] : [];
-            $x = is_numeric($position['x'] ?? null) ? (float) $position['x'] : (80 + ($index * 320));
-            $y = is_numeric($position['y'] ?? null) ? (float) $position['y'] : 220.0;
+            $x = is_numeric($position['x'] ?? null) ? (float) $position['x'] : (80 + ($index * 300));
+            $y = is_numeric($position['y'] ?? null) ? (float) $position['y'] : 200.0;
 
             $nodes[] = [
                 'id' => $id,
@@ -270,6 +501,22 @@ PROMPT;
             $index++;
         }
 
+        if ($nodes === []) {
+            return null;
+        }
+
+        // Resolve jump targets after all ids exist.
+        foreach ($nodes as $i => $node) {
+            if ($node['type'] !== 'jumpToStep') {
+                continue;
+            }
+            $target = trim((string) ($node['data']['targetNodeId'] ?? ''));
+            if ($target === '' || ! isset($ids[$target]) || $target === $node['id']) {
+                // Drop invalid jumps — they break the canvas.
+                unset($nodes[$i], $ids[$node['id']]);
+            }
+        }
+        $nodes = array_values($nodes);
         if ($nodes === []) {
             return null;
         }
@@ -288,7 +535,7 @@ PROMPT;
             array_unshift($nodes, [
                 'id' => 'welcome_entry',
                 'type' => 'welcomeMessage',
-                'position' => ['x' => 80.0, 'y' => 80.0],
+                'position' => ['x' => 40.0, 'y' => 80.0],
                 'data' => [
                     'label' => 'Welcome',
                     'messageType' => 'text',
@@ -297,6 +544,11 @@ PROMPT;
                 ],
             ]);
             $ids['welcome_entry'] = true;
+        }
+
+        $validIds = [];
+        foreach ($nodes as $node) {
+            $validIds[$node['id']] = true;
         }
 
         $edges = [];
@@ -308,7 +560,7 @@ PROMPT;
 
             $source = trim((string) ($rawEdge['source'] ?? ''));
             $target = trim((string) ($rawEdge['target'] ?? ''));
-            if ($source === '' || $target === '' || ! isset($ids[$source], $ids[$target]) || $source === $target) {
+            if ($source === '' || $target === '' || ! isset($validIds[$source], $validIds[$target]) || $source === $target) {
                 continue;
             }
 
@@ -330,6 +582,9 @@ PROMPT;
 
         if ($edges === [] && count($nodes) > 1) {
             for ($i = 0; $i < count($nodes) - 1; $i++) {
+                if (in_array($nodes[$i]['type'], ['jumpToStep', 'interactiveMessage'], true)) {
+                    continue;
+                }
                 $edges[] = [
                     'id' => 'e'.($i + 1),
                     'source' => $nodes[$i]['id'],
@@ -344,15 +599,16 @@ PROMPT;
         return [
             'nodes' => array_values($nodes),
             'edges' => array_values($edges),
-            'viewport' => ['x' => 40, 'y' => 40, 'zoom' => 0.85],
+            'viewport' => ['x' => 20, 'y' => 20, 'zoom' => 0.8],
         ];
     }
 
     /**
      * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
+     * @param  array<int, array<string, mixed>>  $templatesById
+     * @return array<string, mixed>|null
      */
-    private function sanitizeNodeData(string $type, array $data): array
+    private function sanitizeNodeData(string $type, array $data, array $templatesById): ?array
     {
         return match ($type) {
             'welcomeMessage' => [
@@ -373,8 +629,70 @@ PROMPT;
                 ) ?: 'user_reply',
             ],
             'interactiveMessage' => $this->sanitizeInteractiveData($data),
-            default => $data,
+            'delay' => [
+                'label' => $this->clip((string) ($data['label'] ?? 'Delay'), 60) ?: 'Delay',
+                'delaySeconds' => max(3, min(30, (int) ($data['delaySeconds'] ?? $data['delay_seconds'] ?? 5))),
+            ],
+            'typingIndicator' => [
+                'label' => $this->clip((string) ($data['label'] ?? 'Typing'), 60) ?: 'Typing',
+                'delaySeconds' => max(2, min(5, (int) ($data['delaySeconds'] ?? $data['delay_seconds'] ?? 3))),
+            ],
+            'templateMessage' => $this->sanitizeTemplateData($data, $templatesById),
+            'jumpToStep' => [
+                'label' => $this->clip((string) ($data['label'] ?? 'Jump'), 60) ?: 'Jump',
+                'targetNodeId' => trim((string) (
+                    $data['targetNodeId']
+                    ?? $data['target_node']
+                    ?? $data['targetNode']
+                    ?? ''
+                )),
+                'targetNode' => trim((string) (
+                    $data['targetNodeId']
+                    ?? $data['target_node']
+                    ?? $data['targetNode']
+                    ?? ''
+                )),
+            ],
+            default => null,
         };
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<int, array<string, mixed>>  $templatesById
+     * @return array<string, mixed>|null
+     */
+    private function sanitizeTemplateData(array $data, array $templatesById): ?array
+    {
+        $templateId = (int) ($data['templateId'] ?? $data['template_id'] ?? 0);
+        if ($templateId <= 0 || ! isset($templatesById[$templateId])) {
+            // Try match by code/name against catalog.
+            $code = trim((string) ($data['templateCode'] ?? $data['template_code'] ?? ''));
+            $name = trim((string) ($data['template_name'] ?? $data['templateName'] ?? ''));
+            foreach ($templatesById as $id => $template) {
+                if (($code !== '' && strcasecmp((string) $template['code'], $code) === 0)
+                    || ($name !== '' && strcasecmp((string) $template['name'], $name) === 0)
+                ) {
+                    $templateId = $id;
+                    break;
+                }
+            }
+        }
+
+        if ($templateId <= 0 || ! isset($templatesById[$templateId])) {
+            return null;
+        }
+
+        $template = $templatesById[$templateId];
+
+        return [
+            'label' => $this->clip((string) ($data['label'] ?? $template['name'] ?? 'Template'), 60) ?: 'Template',
+            'messageType' => 'template',
+            'templateId' => $templateId,
+            'templateCode' => (string) ($template['code'] ?? ''),
+            'template_code' => (string) ($template['code'] ?? ''),
+            'template_name' => (string) ($template['name'] ?? ''),
+        ];
     }
 
     /**
@@ -402,7 +720,7 @@ PROMPT;
         if ($buttons === []) {
             $buttons = [
                 ['id' => 'yes', 'title' => 'Yes'],
-                ['id' => 'no', 'title' => 'No'],
+                ['id' => 'agent', 'title' => 'Talk to agent'],
             ];
         }
 
@@ -415,69 +733,146 @@ PROMPT;
     }
 
     /**
+     * @param  array<int, array<string, mixed>>  $templatesById
      * @return array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>, viewport: array{x: int, y: int, zoom: float}}
      */
-    private function fallbackChatbotFlow(string $name, string $summary): array
+    /**
+     * @param  array<int, array<string, mixed>>  $templatesById
+     * @return array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>, viewport: array{x: int, y: int, zoom: float}}
+     */
+    private function fallbackChatbotFlow(string $name, string $summary, array $templatesById): array
     {
-        $trigger = 'hi';
-        $welcome = trim($summary) !== ''
-            ? $summary."\n\nReply with your question in one short message."
-            : 'Hi! Welcome to '.$name.".\n\nHow can we help you today?";
+        $brief = trim($summary) !== '' ? $summary : $name;
+        $welcome = "Hi! Thanks for messaging us about {$brief}.\n\nI'm here to help — pick an option below.";
+        $infoCopy = "Quick info about {$brief}:\n\nTell us what you need and we'll guide you. Reply hi anytime to reopen this menu.";
+        $helpAsk = "Please share a few details about what you need regarding {$brief}.";
+        $helpThanks = 'Thanks — we received your details. Our team will follow up shortly.';
+        $agentCopy = 'Sure — please type your question and a teammate will assist you.';
+
+        $nodes = [
+            [
+                'id' => 'welcome_1',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 60, 'y' => 180],
+                'data' => [
+                    'label' => 'Welcome',
+                    'messageType' => 'text',
+                    'triggerKeyword' => 'hi',
+                    'welcomeMessage' => $this->clip($welcome, 900),
+                ],
+            ],
+            [
+                'id' => 'typing_1',
+                'type' => 'typingIndicator',
+                'position' => ['x' => 360, 'y' => 180],
+                'data' => ['label' => 'Typing', 'delaySeconds' => 2],
+            ],
+            [
+                'id' => 'menu_1',
+                'type' => 'interactiveMessage',
+                'position' => ['x' => 660, 'y' => 180],
+                'data' => [
+                    'label' => 'Main menu',
+                    'interactiveType' => 'button',
+                    'bodyText' => $this->clip('What would you like help with for '.$name.'?', 900),
+                    'buttons' => [
+                        ['id' => 'info', 'title' => 'Know more'],
+                        ['id' => 'help', 'title' => 'Share details'],
+                        ['id' => 'agent', 'title' => 'Talk to us'],
+                    ],
+                ],
+            ],
+            [
+                'id' => 'info_reply',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 980, 'y' => 40],
+                'data' => [
+                    'label' => 'Info',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => $this->clip($infoCopy, 900),
+                ],
+            ],
+            [
+                'id' => 'help_ask',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 980, 'y' => 220],
+                'data' => [
+                    'label' => 'Ask details',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => $this->clip($helpAsk, 900),
+                ],
+            ],
+            [
+                'id' => 'help_wait',
+                'type' => 'waitForResponse',
+                'position' => ['x' => 1280, 'y' => 220],
+                'data' => ['label' => 'Wait for details', 'variableName' => 'customer_details'],
+            ],
+            [
+                'id' => 'help_reply',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 1580, 'y' => 220],
+                'data' => [
+                    'label' => 'Details received',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => $helpThanks,
+                ],
+            ],
+            [
+                'id' => 'agent_reply',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 980, 'y' => 400],
+                'data' => [
+                    'label' => 'Human handoff',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => $agentCopy,
+                ],
+            ],
+        ];
+
+        $edges = [
+            ['id' => 'e1', 'source' => 'welcome_1', 'target' => 'typing_1', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e2', 'source' => 'typing_1', 'target' => 'menu_1', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e3', 'source' => 'menu_1', 'target' => 'info_reply', 'sourceHandle' => 'info', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e4', 'source' => 'menu_1', 'target' => 'help_ask', 'sourceHandle' => 'help', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e5', 'source' => 'help_ask', 'target' => 'help_wait', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e6', 'source' => 'help_wait', 'target' => 'help_reply', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e7', 'source' => 'menu_1', 'target' => 'agent_reply', 'sourceHandle' => 'agent', 'targetHandle' => 'default', 'type' => 'default'],
+        ];
+
+        if ($templatesById !== []) {
+            $template = reset($templatesById);
+            $nodes[] = [
+                'id' => 'template_1',
+                'type' => 'templateMessage',
+                'position' => ['x' => 1280, 'y' => 40],
+                'data' => [
+                    'label' => (string) ($template['name'] ?? 'Template'),
+                    'messageType' => 'template',
+                    'templateId' => (int) $template['id'],
+                    'templateCode' => (string) $template['code'],
+                    'template_code' => (string) $template['code'],
+                    'template_name' => (string) $template['name'],
+                ],
+            ];
+            $edges[] = [
+                'id' => 'e8',
+                'source' => 'info_reply',
+                'target' => 'template_1',
+                'sourceHandle' => 'default',
+                'targetHandle' => 'default',
+                'type' => 'default',
+            ];
+        }
 
         return [
-            'nodes' => [
-                [
-                    'id' => 'welcome_1',
-                    'type' => 'welcomeMessage',
-                    'position' => ['x' => 80, 'y' => 220],
-                    'data' => [
-                        'label' => 'Welcome',
-                        'messageType' => 'text',
-                        'triggerKeyword' => $trigger,
-                        'welcomeMessage' => $this->clip($welcome, 900),
-                    ],
-                ],
-                [
-                    'id' => 'wait_1',
-                    'type' => 'waitForResponse',
-                    'position' => ['x' => 400, 'y' => 220],
-                    'data' => [
-                        'label' => 'Wait for reply',
-                        'variableName' => 'user_reply',
-                    ],
-                ],
-                [
-                    'id' => 'reply_1',
-                    'type' => 'welcomeMessage',
-                    'position' => ['x' => 720, 'y' => 220],
-                    'data' => [
-                        'label' => 'Follow-up',
-                        'messageType' => 'text',
-                        'triggerKeyword' => '',
-                        'welcomeMessage' => 'Thanks — we received your message. A teammate can continue from here if needed.',
-                    ],
-                ],
-                [
-                    'id' => 'menu_1',
-                    'type' => 'interactiveMessage',
-                    'position' => ['x' => 1040, 'y' => 220],
-                    'data' => [
-                        'label' => 'Next step',
-                        'interactiveType' => 'button',
-                        'bodyText' => 'What would you like to do next?',
-                        'buttons' => [
-                            ['id' => 'done', 'title' => 'That helped'],
-                            ['id' => 'agent', 'title' => 'Talk to agent'],
-                        ],
-                    ],
-                ],
-            ],
-            'edges' => [
-                ['id' => 'e1', 'source' => 'welcome_1', 'target' => 'wait_1', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
-                ['id' => 'e2', 'source' => 'wait_1', 'target' => 'reply_1', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
-                ['id' => 'e3', 'source' => 'reply_1', 'target' => 'menu_1', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
-            ],
-            'viewport' => ['x' => 40, 'y' => 40, 'zoom' => 0.85],
+            'nodes' => $nodes,
+            'edges' => $edges,
+            'viewport' => ['x' => 20, 'y' => 20, 'zoom' => 0.75],
         ];
     }
 

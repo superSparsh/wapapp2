@@ -38,7 +38,7 @@
             <h3 id="automation-ai-create-title" class="text-lg font-semibold text-text-primary" data-automation-ai-title>
               Create with AI
             </h3>
-            <p class="mt-1 text-sm text-text-muted">Describe what you need. We will draft it and open the editor.</p>
+            <p class="mt-1 text-sm text-text-muted">Describe your use case in detail. We will build a draft chatbot around it and open the editor.</p>
           </div>
           <button
             type="button"
@@ -56,7 +56,7 @@
               rows="5"
               maxlength="2000"
               class="w-full rounded-lg border border-divider bg-surface px-4 py-3 text-sm text-text-body outline-none focus:border-green-500"
-              placeholder="Example: Welcome new leads, ask their city, then share pricing and hand off to a human."
+              placeholder="Example: I run a dental clinic in Pune. Welcome patients in Hindi-English, show buttons for Appointment, Pricing, and Emergency, ask name + preferred time, then confirm a teammate will call back."
             ></textarea>
           </div>
           <p id="automation-ai-error" class="hidden rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700"></p>

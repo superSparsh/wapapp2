@@ -155,15 +155,9 @@ class ChatbotFlowService
      *
      * @param  array<string, mixed>  $flowData
      */
-    public function saveLegacyFlowData(ChatbotFlow $flow, array $flowData): ChatbotFlow
+    public function saveLegacyFlowData(ChatbotFlow $flow, array $flowData, bool $autoActivate = true): ChatbotFlow
     {
-        $normalized = $this->nodeDataMapper->prepareForStorage($flowData);
-
-        $flow->update(['exported_data' => $normalized]);
-        $fresh = $this->activateAfterSaveIfNeeded($flow->refresh());
-        $this->normalizer->refreshCache($fresh);
-
-        return $fresh;
+        return $this->persistFlowData($flow, $flowData, $autoActivate);
     }
 
     /**
@@ -171,12 +165,41 @@ class ChatbotFlowService
      *
      * @param  array<string, mixed>  $flowData
      */
-    public function saveFlowData(ChatbotFlow $flow, array $flowData): ChatbotFlow
+    public function saveFlowData(ChatbotFlow $flow, array $flowData, bool $autoActivate = true): ChatbotFlow
+    {
+        return $this->persistFlowData($flow, $flowData, $autoActivate);
+    }
+
+    /**
+     * Save canvas data but keep the flow in draft (no auto-enable).
+     *
+     * @param  array<string, mixed>  $flowData
+     */
+    public function saveDraftFlowData(ChatbotFlow $flow, array $flowData): ChatbotFlow
+    {
+        return $this->persistFlowData($flow, $flowData, autoActivate: false);
+    }
+
+    /**
+     * @param  array<string, mixed>  $flowData
+     */
+    private function persistFlowData(ChatbotFlow $flow, array $flowData, bool $autoActivate): ChatbotFlow
     {
         $normalized = $this->nodeDataMapper->prepareForStorage($flowData);
 
         $flow->update(['exported_data' => $normalized]);
-        $fresh = $this->activateAfterSaveIfNeeded($flow->refresh());
+        $fresh = $flow->refresh();
+
+        if ($autoActivate) {
+            $fresh = $this->activateAfterSaveIfNeeded($fresh);
+        } elseif ($fresh->status !== ChatbotFlowStatus::Draft) {
+            $fresh->update([
+                'status' => ChatbotFlowStatus::Draft,
+                'published_at' => null,
+            ]);
+            $fresh = $fresh->refresh();
+        }
+
         $this->normalizer->refreshCache($fresh);
 
         return $fresh;
