@@ -64,7 +64,7 @@ class AutomationAiCreateService
         $summary = trim((string) ($draft['summary'] ?? ''));
 
         return match ($type) {
-            'chatbot' => $this->createChatbot($name, $summary, $draft['flow'] ?? null, $prompt),
+            'chatbot' => $this->createChatbot($name, $summary, $draft['flow'] ?? null),
             'drip' => $this->createDrip($name, $summary),
             default => $this->createFlow($name, $summary),
         };
@@ -96,7 +96,7 @@ class AutomationAiCreateService
                 'api_key' => $apiKey,
                 'model' => (string) config('automation-ai.model', 'auto'),
                 'temperature' => $type === 'chatbot' ? 0.45 : 0.3,
-                'max_tokens' => $type === 'chatbot' ? 3500 : 400,
+                'max_tokens' => $type === 'chatbot' ? 6000 : 400,
             ]);
         } catch (\Throwable $exception) {
             $this->throwIfAiUnavailable($exception);
@@ -130,9 +130,12 @@ class AutomationAiCreateService
             $flow = $this->retryChatbotFlowOnly($apiKey, $prompt, $templates, (string) ($parsed['name'] ?? ''), (string) ($parsed['summary'] ?? ''));
         }
 
+        $name = $parsed['name'] ?? null;
+        $summary = $parsed['summary'] ?? null;
+
         return [
-            'name' => (string) ($parsed['name'] ?? $this->fallbackName($type, $prompt)),
-            'summary' => (string) ($parsed['summary'] ?? $this->clip($prompt, 400)),
+            'name' => is_string($name) && trim($name) !== '' ? trim($name) : $this->fallbackName($type, $prompt),
+            'summary' => is_string($summary) && trim($summary) !== '' ? trim($summary) : $this->clip($prompt, 240),
             'flow' => $flow,
         ];
     }
@@ -163,31 +166,34 @@ Follow the customer's description closely:
 - Ask only for info they need (name, city, budget, issue, etc.) when relevant.
 - End each useful path with a clear next step (thank you / team will contact / how to continue).
 
-Use ONLY these enabled builder node types (do NOT use typingIndicator or dateTimeCondition — they are disabled in the product):
-1) welcomeMessage — data: {label, messageType:"text", triggerKeyword, welcomeMessage}
-   - Exactly one entry welcomeMessage with a sensible triggerKeyword from the use case (e.g. hi, book, price, support).
-   - Other welcomeMessage reply nodes must use triggerKeyword "".
-2) delay — data: {label, delaySeconds} (3-20) — optional short pause between steps
-3) waitForResponse — data: {label, variableName}
-4) interactiveMessage — data: {label, interactiveType:"button", bodyText, buttons:[{id,title}]}
-   - Max 3 buttons. ids short snake_case. Wire each button with edge sourceHandle = button id.
-5) templateMessage — data: {label, messageType:"template", templateId, templateCode, template_name}
-   - {$templateRule}
-   - Template quick replies use sourceHandle "reply-0", "reply-1", ...
-6) jumpToStep — data: {label, targetNodeId} (existing node id only; useful to return to main menu)
+Follow the customer's description EXACTLY for welcome copy, menu labels, questions, and branch order. Do not invent a generic support bot.
 
-Structure for a satisfying draft:
-- greeting that matches the business → main choices from the description → each branch with helpful copy → wait-for-reply where collecting info → polite closing.
-- Optional short delay between steps is fine; never use typingIndicator.
-- 6 to 12 nodes. Keep wiring correct and simple. No broken branches.
+Use ONLY these enabled builder node types (never typingIndicator or dateTimeCondition):
+1) welcomeMessage — data: {label, messageType:"text", triggerKeyword, welcomeMessage}
+   - One entry node with triggerKeyword (e.g. hi). All other welcomeMessage nodes use triggerKeyword "".
+   - Put the customer's exact welcome text in welcomeMessage when they provided it.
+2) delay — data: {label, delaySeconds} (3-20) optional
+3) waitForResponse — data: {label, variableName} — use when collecting free text (name, email, phone, requirement)
+4) interactiveMessage — EITHER buttons OR list:
+   - interactiveType "button" when there are 1-3 choices. data: {label, interactiveType:"button", bodyText, buttons:[{id,title}]}
+     Edge sourceHandle MUST be "button-0", "button-1", "button-2" (index order of buttons array).
+   - interactiveType "list" when there are 4+ choices (WhatsApp button limit is 3). data: {
+       label, interactiveType:"list", bodyText, buttonText:"View options",
+       sections:[{title:"Options", rows:[{id,title,description}]}]
+     }
+     Edge sourceHandle MUST be "interactive-0-0", "interactive-0-1", ... matching row order.
+5) templateMessage — only if it clearly fits; {$templateRule}
+   - Quick-reply edges use "reply-0", "reply-1", ...
+6) jumpToStep — data: {label, targetNodeId} to return to main menu when asked
+
+Structure:
+- Implement EVERY branch the customer described (services, quote, talk to team, back/main menu, etc.).
+- Ask one question at a time. Keep copy friendly and professional.
+- 8 to 28 nodes is OK for detailed prompts. Wire EVERY branch. No orphan nodes.
 - Every node: unique id, type, position {x,y}, data.
 - Edges: {id, source, target, sourceHandle, targetHandle:"default", type:"default"}.
-- CRITICAL: every node except end/jump targets must be wired. No orphan nodes.
-- Every interactiveMessage button MUST have exactly one outgoing edge (sourceHandle = that button id).
-- Linear steps (welcome/delay/wait/template) MUST have a default outgoing edge to the next step.
-- Non-button steps: sourceHandle "default". Layout left-to-right (x += ~300), branches change y.
-- Do NOT invent disabled or complex node types (typingIndicator, dateTimeCondition, httpRequest, functionCall, naturalLanguage, mediaMessage, carousel).
-- Prefer a complete helpful conversation over a clever but empty skeleton.
+- Linear steps use sourceHandle "default". Layout left-to-right (x += ~280); branches change y.
+- Do NOT use typingIndicator, dateTimeCondition, httpRequest, functionCall, naturalLanguage, mediaMessage, carousel.
 PROMPT;
     }
 
@@ -240,7 +246,7 @@ PROMPT;
                 'api_key' => $apiKey,
                 'model' => (string) config('automation-ai.model', 'auto'),
                 'temperature' => 0.35,
-                'max_tokens' => 3500,
+                'max_tokens' => 6000,
             ]);
         } catch (\Throwable $exception) {
             $this->throwIfAiUnavailable($exception);
@@ -372,7 +378,7 @@ PROMPT;
      * @param  array<string, mixed>|null  $flowData
      * @return array{type: string, name: string, summary: string, edit_url: string, id: string}
      */
-    private function createChatbot(string $name, string $summary, ?array $flowData, string $prompt): array
+    private function createChatbot(string $name, string $summary, ?array $flowData): array
     {
         /** @var ChatbotFlow $flow */
         $flow = $this->chatbotFlowService->create([
@@ -385,8 +391,14 @@ PROMPT;
             $templatesById[(int) $template['id']] = $template;
         }
 
-        $graph = $this->sanitizeChatbotFlow($flowData, $templatesById)
-            ?? $this->fallbackChatbotFlow($name, $summary !== '' ? $summary : $prompt, $templatesById);
+        $graph = $this->sanitizeChatbotFlow($flowData, $templatesById);
+        if ($graph === null || count($graph['nodes']) < 4) {
+            // Avoid saving a generic mismatched skeleton for detailed customer prompts.
+            $flow->delete();
+            throw ValidationException::withMessages([
+                'prompt' => 'AI could not build a complete chatbot from this description. Please try again in a moment.',
+            ]);
+        }
 
         // Keep draft — do not auto-enable after AI create.
         $this->chatbotFlowService->saveDraftFlowData($flow, $graph);
@@ -462,11 +474,11 @@ PROMPT;
         $index = 0;
 
         foreach ($rawNodes as $rawNode) {
-            if (! is_array($rawNode) || $index >= 12) {
+            if (! is_array($rawNode) || $index >= 28) {
                 continue;
             }
 
-            $type = (string) ($rawNode['type'] ?? '');
+            $type = $this->normalizeNodeType((string) ($rawNode['type'] ?? ''));
             // Map disabled palette nodes to a safe substitute when the model still emits them.
             if ($type === 'typingIndicator') {
                 $type = 'delay';
@@ -638,7 +650,7 @@ PROMPT;
             $target = trim((string) ($rawEdge['target'] ?? ''));
             $handle = trim((string) ($rawEdge['sourceHandle'] ?? 'default'));
 
-            // Map button title / loose handles onto real button ids when possible.
+            // Map button/list titles onto React Flow handle ids (button-0 / interactive-0-0).
             if (isset($nodesById[$source]) && ($nodesById[$source]['type'] ?? '') === 'interactiveMessage') {
                 $handle = $this->normalizeInteractiveHandle($nodesById[$source], $handle);
             }
@@ -666,23 +678,15 @@ PROMPT;
                 continue;
             }
 
-            $buttons = is_array($node['data']['buttons'] ?? null) ? $node['data']['buttons'] : [];
-            foreach ($buttons as $buttonIndex => $button) {
-                if (! is_array($button)) {
-                    continue;
-                }
-                $buttonId = trim((string) ($button['id'] ?? ''));
-                if ($buttonId === '') {
-                    continue;
-                }
-                $handleKey = $node['id'].'|'.strtolower($buttonId);
+            foreach ($this->interactiveHandleIds($node) as $buttonIndex => $handleId) {
+                $handleKey = $node['id'].'|'.strtolower($handleId);
                 if (isset($seen[$handleKey])) {
                     continue;
                 }
 
                 $target = $this->pickBranchTarget($ordered, $node, $edges, $entryId, $buttonIndex);
                 if ($target !== null) {
-                    $addEdge($node['id'], $target, $buttonId);
+                    $addEdge($node['id'], $target, $handleId);
                 }
             }
         }
@@ -744,6 +748,74 @@ PROMPT;
         return array_values($edges);
     }
 
+    private function normalizeNodeType(string $type): string
+    {
+        $type = trim($type);
+        if ($type === '') {
+            return '';
+        }
+
+        $compact = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $type) ?? $type);
+        $aliases = [
+            'welcomemessage' => 'welcomeMessage',
+            'welcome' => 'welcomeMessage',
+            'textmessage' => 'welcomeMessage',
+            'interactivemessage' => 'interactiveMessage',
+            'interactive' => 'interactiveMessage',
+            'waitforresponse' => 'waitForResponse',
+            'wait' => 'waitForResponse',
+            'delay' => 'delay',
+            'templatemessage' => 'templateMessage',
+            'template' => 'templateMessage',
+            'jumptostep' => 'jumpToStep',
+            'jump' => 'jumpToStep',
+            'typingindicator' => 'typingIndicator',
+        ];
+
+        return $aliases[$compact] ?? $type;
+    }
+
+    /**
+     * React Flow canvas handle ids for an interactive node.
+     *
+     * @param  array<string, mixed>  $node
+     * @return list<string>
+     */
+    private function interactiveHandleIds(array $node): array
+    {
+        $data = is_array($node['data'] ?? null) ? $node['data'] : [];
+        $type = strtolower((string) ($data['interactiveType'] ?? 'button'));
+
+        if ($type === 'list') {
+            $handles = [];
+            $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
+            foreach ($sections as $sectionIndex => $section) {
+                if (! is_array($section)) {
+                    continue;
+                }
+                $rows = is_array($section['rows'] ?? null) ? $section['rows'] : [];
+                foreach ($rows as $rowIndex => $row) {
+                    if (! is_array($row)) {
+                        continue;
+                    }
+                    $handles[] = 'interactive-'.$sectionIndex.'-'.$rowIndex;
+                }
+            }
+
+            return $handles;
+        }
+
+        $buttons = is_array($data['buttons'] ?? null) ? $data['buttons'] : [];
+        $handles = [];
+        foreach (array_values($buttons) as $index => $button) {
+            if (is_array($button)) {
+                $handles[] = 'button-'.$index;
+            }
+        }
+
+        return $handles;
+    }
+
     /**
      * @param  array<string, mixed>  $node
      */
@@ -754,44 +826,68 @@ PROMPT;
             return 'default';
         }
 
-        $buttons = is_array($node['data']['buttons'] ?? null) ? $node['data']['buttons'] : [];
-        $ids = [];
-        $titles = [];
-        foreach ($buttons as $button) {
-            if (! is_array($button)) {
-                continue;
-            }
-            $id = trim((string) ($button['id'] ?? ''));
-            $title = strtolower(trim((string) ($button['title'] ?? '')));
-            if ($id !== '') {
-                $ids[strtolower($id)] = $id;
-                if ($title !== '') {
-                    $titles[$title] = $id;
+        $lower = strtolower($handle);
+        $handles = $this->interactiveHandleIds($node);
+        if ($handles === []) {
+            return $handle;
+        }
+
+        if (in_array($handle, $handles, true) || in_array($lower, array_map('strtolower', $handles), true)) {
+            foreach ($handles as $candidate) {
+                if (strtolower($candidate) === $lower) {
+                    return $candidate;
                 }
             }
         }
 
-        $lower = strtolower($handle);
-        if (isset($ids[$lower])) {
-            return $ids[$lower];
-        }
-        if (isset($titles[$lower])) {
-            return $titles[$lower];
+        $data = is_array($node['data'] ?? null) ? $node['data'] : [];
+        $interactiveType = strtolower((string) ($data['interactiveType'] ?? 'button'));
+
+        if ($interactiveType === 'list') {
+            $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
+            foreach ($sections as $sectionIndex => $section) {
+                if (! is_array($section)) {
+                    continue;
+                }
+                foreach (array_values(is_array($section['rows'] ?? null) ? $section['rows'] : []) as $rowIndex => $row) {
+                    if (! is_array($row)) {
+                        continue;
+                    }
+                    $id = strtolower(trim((string) ($row['id'] ?? '')));
+                    $title = strtolower(trim((string) ($row['title'] ?? '')));
+                    if ($lower === $id || $lower === $title) {
+                        return 'interactive-'.$sectionIndex.'-'.$rowIndex;
+                    }
+                }
+            }
+        } else {
+            foreach (array_values(is_array($data['buttons'] ?? null) ? $data['buttons'] : []) as $index => $button) {
+                if (! is_array($button)) {
+                    continue;
+                }
+                $id = strtolower(trim((string) ($button['id'] ?? '')));
+                $title = strtolower(trim((string) ($button['title'] ?? '')));
+                if ($lower === $id || $lower === $title) {
+                    return 'button-'.$index;
+                }
+            }
         }
 
-        // output_1 / reply-0 style fallbacks → first/Nth button.
-        if (preg_match('/^(?:output_|btn_|reply-?)(\d+)$/i', $handle, $matches) === 1) {
-            $n = max(0, ((int) $matches[1]) - (str_starts_with(strtolower($handle), 'reply') ? 0 : 1));
-            $list = array_values($ids);
-            if (isset($list[$n])) {
-                return $list[$n];
+        if (preg_match('/^(?:button-|output_|btn_|reply-?)(\d+)$/i', $handle, $matches) === 1) {
+            $n = (int) $matches[1];
+            if (! str_starts_with($lower, 'button-') && ! str_starts_with($lower, 'reply')) {
+                $n = max(0, $n - 1);
             }
-            if (str_starts_with(strtolower($handle), 'reply') && isset($list[(int) $matches[1]])) {
-                return $list[(int) $matches[1]];
+            if (isset($handles[$n])) {
+                return $handles[$n];
             }
         }
 
-        return $handle;
+        if (preg_match('/^interactive-(\d+)-(\d+)$/i', $handle) === 1) {
+            return $handle;
+        }
+
+        return $handles[0] ?? $handle;
     }
 
     /**
@@ -987,7 +1083,6 @@ PROMPT;
      */
     private function firstFreeButtonHandle(array $node, array $edges): ?string
     {
-        $buttons = is_array($node['data']['buttons'] ?? null) ? $node['data']['buttons'] : [];
         $used = [];
         foreach ($edges as $edge) {
             if ((string) ($edge['source'] ?? '') !== (string) $node['id']) {
@@ -996,13 +1091,9 @@ PROMPT;
             $used[strtolower((string) ($edge['sourceHandle'] ?? ''))] = true;
         }
 
-        foreach ($buttons as $button) {
-            if (! is_array($button)) {
-                continue;
-            }
-            $id = trim((string) ($button['id'] ?? ''));
-            if ($id !== '' && ! isset($used[strtolower($id)])) {
-                return $id;
+        foreach ($this->interactiveHandleIds($node) as $handleId) {
+            if (! isset($used[strtolower($handleId)])) {
+                return $handleId;
             }
         }
 
@@ -1023,7 +1114,7 @@ PROMPT;
                 'triggerKeyword' => $this->clip((string) ($data['triggerKeyword'] ?? ''), 40),
                 'welcomeMessage' => $this->clip(
                     (string) ($data['welcomeMessage'] ?? $data['text'] ?? $data['message'] ?? 'Hello!'),
-                    900
+                    1500
                 ) ?: 'Hello!',
             ],
             'waitForResponse' => [
@@ -1103,33 +1194,94 @@ PROMPT;
      */
     private function sanitizeInteractiveData(array $data): array
     {
+        $label = $this->clip((string) ($data['label'] ?? 'Choices'), 60) ?: 'Choices';
+        $bodyText = $this->clip((string) ($data['bodyText'] ?? 'Please choose an option:'), 900) ?: 'Please choose an option:';
+        $requestedType = strtolower((string) ($data['interactiveType'] ?? $data['interactive_type'] ?? 'button'));
+
+        $rows = [];
+        $sections = is_array($data['sections'] ?? null) ? $data['sections'] : [];
+        foreach ($sections as $section) {
+            if (! is_array($section)) {
+                continue;
+            }
+            foreach (is_array($section['rows'] ?? null) ? $section['rows'] : [] as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                $title = $this->clip((string) ($row['title'] ?? ''), 24);
+                if ($title === '') {
+                    continue;
+                }
+                $id = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($row['id'] ?? ''))) ?: ('row_'.(count($rows) + 1));
+                $rows[] = [
+                    'id' => $id,
+                    'title' => $title,
+                    'description' => $this->clip((string) ($row['description'] ?? ''), 60),
+                ];
+            }
+        }
+
         $buttons = [];
         $rawButtons = is_array($data['buttons'] ?? null) ? $data['buttons'] : [];
         foreach ($rawButtons as $index => $button) {
-            if (! is_array($button) || count($buttons) >= 3) {
+            if (! is_array($button)) {
                 continue;
             }
-
             $title = $this->clip((string) ($button['title'] ?? ''), 20);
             if ($title === '') {
                 continue;
             }
-
             $id = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($button['id'] ?? ''))) ?: ('btn_'.($index + 1));
             $buttons[] = ['id' => $id, 'title' => $title];
+        }
+
+        // WhatsApp allows max 3 reply buttons — promote extras to a list.
+        $useList = $requestedType === 'list' || count($buttons) > 3 || count($rows) > 3;
+        if ($useList) {
+            if ($rows === [] && $buttons !== []) {
+                foreach ($buttons as $button) {
+                    $rows[] = [
+                        'id' => (string) $button['id'],
+                        'title' => (string) $button['title'],
+                        'description' => '',
+                    ];
+                }
+            }
+            if ($rows === []) {
+                $rows = [
+                    ['id' => 'option_1', 'title' => 'Option 1', 'description' => ''],
+                    ['id' => 'option_2', 'title' => 'Option 2', 'description' => ''],
+                ];
+            }
+            $rows = array_slice($rows, 0, 10);
+
+            return [
+                'label' => $label,
+                'interactiveType' => 'list',
+                'interactive_type' => 'list',
+                'bodyText' => $bodyText,
+                'buttonText' => $this->clip((string) ($data['buttonText'] ?? 'View options'), 20) ?: 'View options',
+                'sections' => [[
+                    'title' => $this->clip((string) ($sections[0]['title'] ?? 'Options'), 24) ?: 'Options',
+                    'rows' => $rows,
+                ]],
+                'buttons' => [],
+            ];
         }
 
         if ($buttons === []) {
             $buttons = [
                 ['id' => 'yes', 'title' => 'Yes'],
-                ['id' => 'agent', 'title' => 'Talk to agent'],
+                ['id' => 'menu', 'title' => 'Main Menu'],
             ];
         }
+        $buttons = array_slice($buttons, 0, 3);
 
         return [
-            'label' => $this->clip((string) ($data['label'] ?? 'Choices'), 60) ?: 'Choices',
+            'label' => $label,
             'interactiveType' => 'button',
-            'bodyText' => $this->clip((string) ($data['bodyText'] ?? 'Please choose an option:'), 900) ?: 'Please choose an option:',
+            'interactive_type' => 'button',
+            'bodyText' => $bodyText,
             'buttons' => $buttons,
         ];
     }

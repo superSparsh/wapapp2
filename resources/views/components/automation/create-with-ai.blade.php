@@ -53,11 +53,12 @@
             <label for="automation-ai-prompt" class="text-sm font-semibold text-text-body">Your prompt</label>
             <textarea
               id="automation-ai-prompt"
-              rows="5"
-              maxlength="2000"
+              rows="6"
+              maxlength="3500"
               class="w-full rounded-lg border border-divider bg-surface px-4 py-3 text-sm text-text-body outline-none focus:border-green-500"
               placeholder="Example: I run a dental clinic in Pune. Welcome patients in Hindi-English, show buttons for Appointment, Pricing, and Emergency, ask name + preferred time, then confirm a teammate will call back."
             ></textarea>
+            <p id="automation-ai-wordcount" class="text-xs text-text-muted">0 / 400 words</p>
           </div>
           <p id="automation-ai-error" class="hidden rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700"></p>
           <p id="automation-ai-status" class="hidden text-sm text-text-muted"></p>
@@ -102,12 +103,33 @@
         var errorEl = document.getElementById('automation-ai-error');
         var statusEl = document.getElementById('automation-ai-status');
         var loaderEl = document.getElementById('automation-ai-loader');
+        var wordCountEl = document.getElementById('automation-ai-wordcount');
         var titleEl = modal ? modal.querySelector('[data-automation-ai-title]') : null;
         var submitBtn = modal ? modal.querySelector('[data-automation-ai-submit]') : null;
         var cancelBtns = modal ? modal.querySelectorAll('[data-automation-ai-cancel]') : [];
         var activeType = 'chatbot';
         var submitting = false;
+        var maxWords = 400;
         var endpoint = @json(route('automation.ai-create'));
+
+        function countWords(text) {
+          var trimmed = (text || '').trim();
+          if (!trimmed) return 0;
+          return trimmed.split(/\s+/).filter(Boolean).length;
+        }
+
+        function updateWordCount() {
+          if (!promptEl || !wordCountEl) return;
+          var words = countWords(promptEl.value);
+          wordCountEl.textContent = words + ' / ' + maxWords + ' words';
+          wordCountEl.classList.toggle('text-red-600', words > maxWords);
+          wordCountEl.classList.toggle('font-semibold', words > maxWords);
+        }
+
+        if (promptEl) {
+          promptEl.addEventListener('input', updateWordCount);
+          updateWordCount();
+        }
 
         function csrfToken() {
           var meta = document.querySelector('meta[name="csrf-token"]');
@@ -199,6 +221,11 @@
           var prompt = promptEl ? promptEl.value.trim() : '';
           if (prompt.length < 8) {
             setError('Please write a short description (at least 8 characters).');
+            return;
+          }
+          var words = countWords(prompt);
+          if (words > maxWords) {
+            setError('Please keep your description within ' + maxWords + ' words (currently ' + words + ').');
             return;
           }
 

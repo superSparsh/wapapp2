@@ -22,8 +22,15 @@ class AutomationAiCreateController extends Controller
 
         $validated = $request->validate([
             'type' => ['required', 'in:chatbot,drip,flow'],
-            'prompt' => ['required', 'string', 'min:8', 'max:2000'],
+            'prompt' => ['required', 'string', 'min:8', 'max:3500'],
         ]);
+
+        $wordCount = str_word_count(trim(strip_tags((string) $validated['prompt'])));
+        if ($wordCount > 400) {
+            throw ValidationException::withMessages([
+                'prompt' => 'Please keep your description within 400 words (currently '.$wordCount.').',
+            ]);
+        }
 
         try {
             $result = $service->create(
