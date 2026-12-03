@@ -64,7 +64,7 @@ class AutomationAiCreateService
         $summary = trim((string) ($draft['summary'] ?? ''));
 
         return match ($type) {
-            'chatbot' => $this->createChatbot($name, $summary, $draft['flow'] ?? null),
+            'chatbot' => $this->createChatbot($name, $summary, $draft['flow'] ?? null, $prompt),
             'drip' => $this->createDrip($name, $summary),
             default => $this->createFlow($name, $summary),
         };
@@ -117,6 +117,22 @@ class AutomationAiCreateService
         $parsed = $this->parseJsonObject($text);
 
         if ($parsed === null) {
+            Log::warning('Automation AI draft JSON parse failed', [
+                'type' => $type,
+                'text_preview' => mb_substr($text, 0, 500),
+            ]);
+
+            if ($type === 'chatbot') {
+                $flow = $this->retryChatbotFlowOnly($apiKey, $prompt, $templates, '', '');
+                if (is_array($flow) && is_array($flow['nodes'] ?? null) && $flow['nodes'] !== []) {
+                    return [
+                        'name' => $this->fallbackName($type, $prompt),
+                        'summary' => $this->clip($prompt, 240),
+                        'flow' => $flow,
+                    ];
+                }
+            }
+
             return [
                 'name' => $this->fallbackName($type, $prompt),
                 'summary' => $text !== '' ? mb_substr($text, 0, 400) : $this->clip($prompt, 400),
@@ -124,10 +140,18 @@ class AutomationAiCreateService
             ];
         }
 
-        $flow = is_array($parsed['flow'] ?? null) ? $parsed['flow'] : null;
+        $flow = $this->extractFlowPayload($parsed);
         // If the model returned metadata but no usable graph, one focused retry helps quality.
         if ($type === 'chatbot' && (! is_array($flow) || ! is_array($flow['nodes'] ?? null) || $flow['nodes'] === [])) {
-            $flow = $this->retryChatbotFlowOnly($apiKey, $prompt, $templates, (string) ($parsed['name'] ?? ''), (string) ($parsed['summary'] ?? ''));
+            Log::warning('Automation AI draft missing flow.nodes, retrying', [
+                'keys' => array_keys($parsed),
+            ]);
+            $nameHint = is_string($parsed['name'] ?? null) ? (string) $parsed['name'] : '';
+            $summaryHint = is_string($parsed['summary'] ?? null) ? (string) $parsed['summary'] : '';
+            $flow = $this->retryChatbotFlowOnly($apiKey, $prompt, $templates, $nameHint, $summaryHint);
+            if (is_array($flow)) {
+                $flow = $this->extractFlowPayload($flow) ?? $flow;
+            }
         }
 
         $name = $parsed['name'] ?? null;
@@ -138,6 +162,48 @@ class AutomationAiCreateService
             'summary' => is_string($summary) && trim($summary) !== '' ? trim($summary) : $this->clip($prompt, 240),
             'flow' => $flow,
         ];
+    }
+
+    /**
+     * Accept common AI JSON shapes: {flow:{nodes}}, {nodes}, {data:{nodes}}, etc.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>|null
+     */
+    private function extractFlowPayload(array $payload): ?array
+    {
+        if (isset($payload['nodes']) && is_array($payload['nodes'])) {
+            return [
+                'nodes' => $payload['nodes'],
+                'edges' => is_array($payload['edges'] ?? null) ? $payload['edges'] : [],
+                'viewport' => is_array($payload['viewport'] ?? null) ? $payload['viewport'] : ['x' => 20, 'y' => 20, 'zoom' => 0.8],
+            ];
+        }
+
+        foreach (['flow', 'data', 'result', 'graph', 'exported_data'] as $key) {
+            if (! isset($payload[$key])) {
+                continue;
+            }
+            if (is_string($payload[$key])) {
+                $decoded = $this->parseJsonObject($payload[$key]);
+                if (is_array($decoded)) {
+                    $nested = $this->extractFlowPayload($decoded);
+                    if ($nested !== null) {
+                        return $nested;
+                    }
+                }
+
+                continue;
+            }
+            if (is_array($payload[$key])) {
+                $nested = $this->extractFlowPayload($payload[$key]);
+                if ($nested !== null) {
+                    return $nested;
+                }
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -259,11 +325,375 @@ PROMPT;
         }
 
         $parsed = $this->parseJsonObject(trim((string) ($result['text'] ?? '')));
-        if (! is_array($parsed) || ! is_array($parsed['flow'] ?? null)) {
+        if (! is_array($parsed)) {
             return null;
         }
 
-        return $parsed['flow'];
+        return $this->extractFlowPayload($parsed);
+    }
+
+    /**
+     * Build a usable draft from the user's description when the model JSON is incomplete.
+     *
+     * @return array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>, viewport: array{x: int, y: int, zoom: float}}
+     */
+    private function promptAwareChatbotFlow(string $name, string $summary, string $prompt): array
+    {
+        $welcome = $this->extractQuotedBlock($prompt)
+            ?? ('Hello! Welcome to '.$name.".\n\nThank you for reaching out. How can I help you today?");
+
+        $menuButtons = $this->extractBulletGroup($prompt, [
+            'Add interactive buttons',
+            'interactive buttons',
+            'Main menu',
+            'What are you looking for',
+        ], [
+            ['id' => 'services', 'title' => 'Our Services'],
+            ['id' => 'quote', 'title' => 'Get a Quote'],
+            ['id' => 'agent', 'title' => 'Talk to Team'],
+        ]);
+
+        // Keep WhatsApp button limit.
+        $menuButtons = array_slice($menuButtons, 0, 3);
+
+        $serviceRows = $this->extractBulletGroup($prompt, [
+            'Our Services Flow',
+            'services we offer',
+            'Website Development',
+        ], [
+            ['id' => 'website', 'title' => 'Website Development'],
+            ['id' => 'mobile', 'title' => 'Mobile App Development'],
+            ['id' => 'marketing', 'title' => 'Digital Marketing'],
+            ['id' => 'ecommerce', 'title' => 'E-commerce Solutions'],
+        ]);
+
+        $nodes = [
+            [
+                'id' => 'welcome_1',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 40, 'y' => 180],
+                'data' => [
+                    'label' => 'Welcome',
+                    'messageType' => 'text',
+                    'triggerKeyword' => 'hi',
+                    'welcomeMessage' => $this->clip($welcome, 1500),
+                ],
+            ],
+            [
+                'id' => 'menu_1',
+                'type' => 'interactiveMessage',
+                'position' => ['x' => 360, 'y' => 180],
+                'data' => [
+                    'label' => 'Main menu',
+                    'interactiveType' => 'button',
+                    'interactive_type' => 'button',
+                    'bodyText' => 'What are you looking for today?',
+                    'buttons' => $menuButtons,
+                ],
+            ],
+            [
+                'id' => 'services_intro',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 700, 'y' => 20],
+                'data' => [
+                    'label' => 'Services intro',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => 'Here are the services we offer. Please select one to know more.',
+                ],
+            ],
+            [
+                'id' => 'services_list',
+                'type' => 'interactiveMessage',
+                'position' => ['x' => 1000, 'y' => 20],
+                'data' => count($serviceRows) > 3
+                    ? [
+                        'label' => 'Services',
+                        'interactiveType' => 'list',
+                        'interactive_type' => 'list',
+                        'bodyText' => 'Choose a service:',
+                        'buttonText' => 'View services',
+                        'sections' => [[
+                            'title' => 'Services',
+                            'rows' => array_map(static function (array $row): array {
+                                return [
+                                    'id' => (string) $row['id'],
+                                    'title' => (string) $row['title'],
+                                    'description' => '',
+                                ];
+                            }, array_slice($serviceRows, 0, 10)),
+                        ]],
+                        'buttons' => [],
+                    ]
+                    : [
+                        'label' => 'Services',
+                        'interactiveType' => 'button',
+                        'interactive_type' => 'button',
+                        'bodyText' => 'Choose a service:',
+                        'buttons' => array_slice($serviceRows, 0, 3),
+                    ],
+            ],
+            [
+                'id' => 'service_detail',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 1340, 'y' => 20],
+                'data' => [
+                    'label' => 'Service detail',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => 'Great choice! Our team specializes in this area and can guide you with the right approach for your goals.',
+                ],
+            ],
+            [
+                'id' => 'service_followup',
+                'type' => 'interactiveMessage',
+                'position' => ['x' => 1680, 'y' => 20],
+                'data' => [
+                    'label' => 'Discuss service',
+                    'interactiveType' => 'button',
+                    'interactive_type' => 'button',
+                    'bodyText' => 'Would you like to discuss this service with our team?',
+                    'buttons' => [
+                        ['id' => 'contact', 'title' => 'Yes, Contact Me'],
+                        ['id' => 'explore', 'title' => 'Explore More'],
+                        ['id' => 'main', 'title' => 'Main Menu'],
+                    ],
+                ],
+            ],
+            [
+                'id' => 'quote_ask',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 700, 'y' => 260],
+                'data' => [
+                    'label' => 'Quote start',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => 'Sure — I can help with a price quote. Please share your full name.',
+                ],
+            ],
+            [
+                'id' => 'quote_wait_name',
+                'type' => 'waitForResponse',
+                'position' => ['x' => 1000, 'y' => 260],
+                'data' => ['label' => 'Wait name', 'variableName' => 'full_name'],
+            ],
+            [
+                'id' => 'quote_email',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 1340, 'y' => 260],
+                'data' => [
+                    'label' => 'Ask email',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => 'Thanks! Please share your email address.',
+                ],
+            ],
+            [
+                'id' => 'quote_wait_email',
+                'type' => 'waitForResponse',
+                'position' => ['x' => 1680, 'y' => 260],
+                'data' => ['label' => 'Wait email', 'variableName' => 'email'],
+            ],
+            [
+                'id' => 'quote_phone',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 2020, 'y' => 260],
+                'data' => [
+                    'label' => 'Ask phone',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => 'Please share your contact number.',
+                ],
+            ],
+            [
+                'id' => 'quote_wait_phone',
+                'type' => 'waitForResponse',
+                'position' => ['x' => 2360, 'y' => 260],
+                'data' => ['label' => 'Wait phone', 'variableName' => 'phone'],
+            ],
+            [
+                'id' => 'quote_thanks',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 2700, 'y' => 260],
+                'data' => [
+                    'label' => 'Quote thanks',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => 'Thank you for sharing your details! Our team will get in touch with you shortly.',
+                ],
+            ],
+            [
+                'id' => 'agent_ask',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 700, 'y' => 500],
+                'data' => [
+                    'label' => 'Agent ask',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => 'Please briefly describe your requirement, and we can connect you with our team.',
+                ],
+            ],
+            [
+                'id' => 'agent_wait',
+                'type' => 'waitForResponse',
+                'position' => ['x' => 1000, 'y' => 500],
+                'data' => ['label' => 'Wait requirement', 'variableName' => 'requirement'],
+            ],
+            [
+                'id' => 'agent_menu',
+                'type' => 'interactiveMessage',
+                'position' => ['x' => 1340, 'y' => 500],
+                'data' => [
+                    'label' => 'Agent options',
+                    'interactiveType' => 'button',
+                    'interactive_type' => 'button',
+                    'bodyText' => 'What would you like to do next?',
+                    'buttons' => [
+                        ['id' => 'connect', 'title' => 'Connect Agent'],
+                        ['id' => 'main', 'title' => 'Main Menu'],
+                    ],
+                ],
+            ],
+            [
+                'id' => 'agent_handoff',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 1680, 'y' => 500],
+                'data' => [
+                    'label' => 'Handoff',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => 'Thanks! A teammate will assist you shortly.',
+                ],
+            ],
+            [
+                'id' => 'jump_menu',
+                'type' => 'jumpToStep',
+                'position' => ['x' => 2020, 'y' => 500],
+                'data' => [
+                    'label' => 'Back to menu',
+                    'targetNodeId' => 'menu_1',
+                    'targetNode' => 'menu_1',
+                ],
+            ],
+        ];
+
+        $edges = [
+            ['id' => 'e1', 'source' => 'welcome_1', 'target' => 'menu_1', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e2', 'source' => 'menu_1', 'target' => 'services_intro', 'sourceHandle' => 'button-0', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e3', 'source' => 'menu_1', 'target' => 'quote_ask', 'sourceHandle' => 'button-1', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e4', 'source' => 'menu_1', 'target' => 'agent_ask', 'sourceHandle' => 'button-2', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e5', 'source' => 'services_intro', 'target' => 'services_list', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e6', 'source' => 'services_list', 'target' => 'service_detail', 'sourceHandle' => count($serviceRows) > 3 ? 'interactive-0-0' : 'button-0', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e7', 'source' => 'service_detail', 'target' => 'service_followup', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e8', 'source' => 'service_followup', 'target' => 'quote_ask', 'sourceHandle' => 'button-0', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e9', 'source' => 'service_followup', 'target' => 'services_list', 'sourceHandle' => 'button-1', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e10', 'source' => 'service_followup', 'target' => 'jump_menu', 'sourceHandle' => 'button-2', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e11', 'source' => 'quote_ask', 'target' => 'quote_wait_name', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e12', 'source' => 'quote_wait_name', 'target' => 'quote_email', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e13', 'source' => 'quote_email', 'target' => 'quote_wait_email', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e14', 'source' => 'quote_wait_email', 'target' => 'quote_phone', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e15', 'source' => 'quote_phone', 'target' => 'quote_wait_phone', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e16', 'source' => 'quote_wait_phone', 'target' => 'quote_thanks', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e17', 'source' => 'agent_ask', 'target' => 'agent_wait', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e18', 'source' => 'agent_wait', 'target' => 'agent_menu', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e19', 'source' => 'agent_menu', 'target' => 'agent_handoff', 'sourceHandle' => 'button-0', 'targetHandle' => 'default', 'type' => 'default'],
+            ['id' => 'e20', 'source' => 'agent_menu', 'target' => 'jump_menu', 'sourceHandle' => 'button-1', 'targetHandle' => 'default', 'type' => 'default'],
+        ];
+
+        // Wire remaining service list rows to the same detail node.
+        if (count($serviceRows) > 3) {
+            for ($i = 1, $n = min(10, count($serviceRows)); $i < $n; $i++) {
+                $edges[] = [
+                    'id' => 'es'.$i,
+                    'source' => 'services_list',
+                    'target' => 'service_detail',
+                    'sourceHandle' => 'interactive-0-'.$i,
+                    'targetHandle' => 'default',
+                    'type' => 'default',
+                ];
+            }
+        } elseif (count($serviceRows) > 1) {
+            for ($i = 1, $n = min(3, count($serviceRows)); $i < $n; $i++) {
+                $edges[] = [
+                    'id' => 'es'.$i,
+                    'source' => 'services_list',
+                    'target' => 'service_detail',
+                    'sourceHandle' => 'button-'.$i,
+                    'targetHandle' => 'default',
+                    'type' => 'default',
+                ];
+            }
+        }
+
+        return [
+            'nodes' => $nodes,
+            'edges' => $edges,
+            'viewport' => ['x' => 0, 'y' => 0, 'zoom' => 0.55],
+        ];
+    }
+
+    private function extractQuotedBlock(string $prompt): ?string
+    {
+        if (preg_match('/"([\s\S]{20,800}?)"/', $prompt, $matches) !== 1) {
+            return null;
+        }
+
+        $text = trim(str_replace(["\r\n", "\r"], "\n", $matches[1]));
+
+        return $text !== '' ? $text : null;
+    }
+
+    /**
+     * @param  list<string>  $anchors
+     * @param  list<array{id: string, title: string}>  $defaults
+     * @return list<array{id: string, title: string}>
+     */
+    private function extractBulletGroup(string $prompt, array $anchors, array $defaults): array
+    {
+        $lines = preg_split('/\R/', $prompt) ?: [];
+        $start = null;
+        foreach ($lines as $index => $line) {
+            foreach ($anchors as $anchor) {
+                if (stripos($line, $anchor) !== false) {
+                    $start = $index;
+                    break 2;
+                }
+            }
+        }
+
+        if ($start === null) {
+            return $defaults;
+        }
+
+        $items = [];
+        for ($i = $start + 1; $i < count($lines); $i++) {
+            $line = trim($lines[$i]);
+            if ($line === '') {
+                if ($items !== []) {
+                    break;
+                }
+
+                continue;
+            }
+            if (! preg_match('/^(?:[-*]|\d+\.)\s+(.+)$/', $line, $matches)) {
+                if ($items !== []) {
+                    break;
+                }
+
+                continue;
+            }
+            $title = $this->clip(trim($matches[1], " \t\"'"), 20);
+            if ($title === '') {
+                continue;
+            }
+            $id = preg_replace('/[^a-z0-9_]/', '', strtolower($title)) ?: ('opt_'.(count($items) + 1));
+            $items[] = ['id' => mb_substr($id, 0, 20), 'title' => $title];
+            if (count($items) >= 8) {
+                break;
+            }
+        }
+
+        return $items !== [] ? $items : $defaults;
     }
 
     private function simpleDraftSystemPrompt(string $label): string
@@ -378,7 +808,7 @@ PROMPT;
      * @param  array<string, mixed>|null  $flowData
      * @return array{type: string, name: string, summary: string, edit_url: string, id: string}
      */
-    private function createChatbot(string $name, string $summary, ?array $flowData): array
+    private function createChatbot(string $name, string $summary, ?array $flowData, string $prompt = ''): array
     {
         /** @var ChatbotFlow $flow */
         $flow = $this->chatbotFlowService->create([
@@ -391,13 +821,17 @@ PROMPT;
             $templatesById[(int) $template['id']] = $template;
         }
 
+        $rawNodeCount = is_array($flowData['nodes'] ?? null) ? count($flowData['nodes']) : 0;
         $graph = $this->sanitizeChatbotFlow($flowData, $templatesById);
-        if ($graph === null || count($graph['nodes']) < 4) {
-            // Avoid saving a generic mismatched skeleton for detailed customer prompts.
-            $flow->delete();
-            throw ValidationException::withMessages([
-                'prompt' => 'AI could not build a complete chatbot from this description. Please try again in a moment.',
+
+        if ($graph === null || count($graph['nodes']) < 3) {
+            Log::warning('Automation AI chatbot sanitize produced incomplete graph; using prompt-aware fallback', [
+                'raw_nodes' => $rawNodeCount,
+                'sanitized_nodes' => is_array($graph['nodes'] ?? null) ? count($graph['nodes']) : 0,
+                'name' => $name,
             ]);
+            $fallback = $this->promptAwareChatbotFlow($name, $summary, $prompt !== '' ? $prompt : $summary);
+            $graph = $this->sanitizeChatbotFlow($fallback, $templatesById) ?? $fallback;
         }
 
         // Keep draft — do not auto-enable after AI create.
