@@ -301,7 +301,12 @@ class ZohoBooksWalletCreditService
             );
         }
 
-        $found = $this->searchContactIdByEmail($accessToken, $email);
+        $contactName = $this->resolveContactName($tenant, $user, $billingAddress);
+
+        // Prefer email match; Zoho contacts often keep a different email than the app user,
+        // so also match by contact/company name before creating.
+        $found = $this->searchContactIdByEmail($accessToken, $email)
+            ?? $this->searchContactIdByName($accessToken, $contactName);
         if ($found) {
             $this->persistTenantZohoContact($tenant, $found);
 
@@ -309,11 +314,20 @@ class ZohoBooksWalletCreditService
         }
 
         try {
-            $created = $this->createContactInZohoBooks($accessToken, $tenant, $user, $billingAddress, $email);
+            $created = $this->createContactInZohoBooks(
+                $accessToken,
+                $tenant,
+                $user,
+                $billingAddress,
+                $email,
+                $contactName,
+            );
         } catch (RuntimeException $exception) {
-            // Duplicate / race: another contact may already own this email.
+            // Duplicate name/email: reuse the existing Zoho customer instead of failing the invoice.
             if ($this->isDuplicateContactError($exception->getMessage())) {
-                $existing = $this->searchContactIdByEmail($accessToken, $email);
+                $existing = $this->searchContactIdByEmail($accessToken, $email)
+                    ?? $this->searchContactIdByName($accessToken, $contactName)
+                    ?? $this->searchContactIdFromDuplicateMessage($accessToken, $exception->getMessage());
                 if ($existing) {
                     $this->persistTenantZohoContact($tenant, $existing);
 
@@ -327,6 +341,19 @@ class ZohoBooksWalletCreditService
         $this->persistTenantZohoContact($tenant, $created);
 
         return $created;
+    }
+
+    private function resolveContactName(Tenant $tenant, User $user, ?BillingAddress $billingAddress): string
+    {
+        $name = trim((string) (
+            $billingAddress?->company_name
+            ?: $tenant->company_name
+            ?: $user->name
+            ?: $tenant->name
+            ?: 'WapApp Customer'
+        ));
+
+        return $name !== '' ? $name : 'WapApp Customer';
     }
 
     private function persistTenantZohoContact(Tenant $tenant, string $contactId): void
@@ -390,14 +417,83 @@ class ZohoBooksWalletCreditService
         return null;
     }
 
+    private function searchContactIdByName(string $accessToken, string $name): ?string
+    {
+        $name = trim($name);
+        if ($name === '' || strcasecmp($name, 'WapApp Customer') === 0) {
+            return null;
+        }
+
+        $orgId = $this->organizationId();
+        $needle = strtolower($name);
+
+        $queries = [
+            $this->booksBaseUrl().'/contacts?organization_id='.rawurlencode($orgId)
+                .'&contact_type=customer&contact_name='.rawurlencode($name),
+            $this->booksBaseUrl().'/contacts?organization_id='.rawurlencode($orgId)
+                .'&contact_type=customer&company_name='.rawurlencode($name),
+            $this->booksBaseUrl().'/contacts?organization_id='.rawurlencode($orgId)
+                .'&search_text='.rawurlencode($name),
+        ];
+
+        foreach ($queries as $url) {
+            $response = Http::withHeaders($this->orgHeaders($accessToken))->timeout(45)->get($url);
+            if (! $response->successful()) {
+                Log::warning('Zoho Books contact name search failed', [
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+
+                continue;
+            }
+
+            $contacts = $response->json()['contacts'] ?? [];
+            if (! is_array($contacts) || $contacts === []) {
+                continue;
+            }
+
+            foreach ($contacts as $row) {
+                if (! is_array($row) || empty($row['contact_id'])) {
+                    continue;
+                }
+
+                $rowName = strtolower(trim((string) ($row['contact_name'] ?? '')));
+                $rowCompany = strtolower(trim((string) ($row['company_name'] ?? '')));
+                if ($rowName === $needle || $rowCompany === $needle) {
+                    return (string) $row['contact_id'];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Parse Zoho's "The customer \"NAME\" already exists" and look that name up.
+     */
+    private function searchContactIdFromDuplicateMessage(string $accessToken, string $message): ?string
+    {
+        if (! preg_match('/customer\s+"([^"]+)"\s+already exists/i', $message, $matches)) {
+            return null;
+        }
+
+        $name = trim((string) ($matches[1] ?? ''));
+        if ($name === '') {
+            return null;
+        }
+
+        return $this->searchContactIdByName($accessToken, $name);
+    }
+
     private function createContactInZohoBooks(
         string $accessToken,
         Tenant $tenant,
         User $user,
         ?BillingAddress $billingAddress,
         string $email,
+        ?string $contactName = null,
     ): string {
-        $name = trim((string) ($user->name ?: $tenant->name ?: $tenant->company_name ?: 'WapApp Customer'));
+        $name = trim((string) ($contactName ?: $this->resolveContactName($tenant, $user, $billingAddress)));
         $phone = trim((string) ($user->phone ?? $tenant->phone ?? $billingAddress?->phone ?? ''));
         $parts = preg_split('/\s+/', $name !== '' ? $name : 'WapApp Customer', 2) ?: ['WapApp', 'Customer'];
 
