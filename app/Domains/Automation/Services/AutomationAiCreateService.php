@@ -182,6 +182,9 @@ Structure for a satisfying draft:
 - 6 to 12 nodes. Keep wiring correct and simple. No broken branches.
 - Every node: unique id, type, position {x,y}, data.
 - Edges: {id, source, target, sourceHandle, targetHandle:"default", type:"default"}.
+- CRITICAL: every node except end/jump targets must be wired. No orphan nodes.
+- Every interactiveMessage button MUST have exactly one outgoing edge (sourceHandle = that button id).
+- Linear steps (welcome/typing/delay/wait/template) MUST have a default outgoing edge to the next step.
 - Non-button steps: sourceHandle "default". Layout left-to-right (x += ~300), branches change y.
 - Do NOT invent node types like httpRequest, functionCall, naturalLanguage, mediaMessage, carousel.
 - Prefer a complete helpful conversation over a clever but empty skeleton.
@@ -546,31 +549,69 @@ PROMPT;
             $ids['welcome_entry'] = true;
         }
 
+        $edges = $this->repairChatbotEdges($nodes, is_array($rawEdges) ? $rawEdges : []);
+
+        return [
+            'nodes' => array_values($nodes),
+            'edges' => array_values($edges),
+            'viewport' => ['x' => 20, 'y' => 20, 'zoom' => 0.8],
+        ];
+    }
+
+    /**
+     * Ensure AI drafts don't leave orphan / unwired nodes on the canvas.
+     *
+     * @param  list<array<string, mixed>>  $nodes
+     * @param  list<mixed>  $rawEdges
+     * @return list<array<string, mixed>>
+     */
+    private function repairChatbotEdges(array $nodes, array $rawEdges): array
+    {
+        if (count($nodes) <= 1) {
+            return [];
+        }
+
         $validIds = [];
+        $nodesById = [];
         foreach ($nodes as $node) {
             $validIds[$node['id']] = true;
+            $nodesById[$node['id']] = $node;
         }
 
         $edges = [];
+        $seen = [];
         $edgeIndex = 1;
-        foreach ($rawEdges as $rawEdge) {
-            if (! is_array($rawEdge)) {
-                continue;
-            }
 
-            $source = trim((string) ($rawEdge['source'] ?? ''));
-            $target = trim((string) ($rawEdge['target'] ?? ''));
-            if ($source === '' || $target === '' || ! isset($validIds[$source], $validIds[$target]) || $source === $target) {
-                continue;
+        $addEdge = function (string $source, string $target, string $handle, bool $allowDefaultFanOut = false) use (&$edges, &$seen, &$edgeIndex, $validIds): void {
+            if ($source === '' || $target === '' || $source === $target) {
+                return;
             }
-
-            $handle = trim((string) ($rawEdge['sourceHandle'] ?? 'default'));
+            if (! isset($validIds[$source], $validIds[$target])) {
+                return;
+            }
+            $handle = trim($handle);
             if ($handle === '' || strtolower($handle) === 'null') {
                 $handle = 'default';
             }
+            $normalizedHandle = strtolower($handle);
+            $key = $source.'|'.$normalizedHandle.'|'.$target;
+            if (isset($seen[$key])) {
+                return;
+            }
 
+            // Button / named handles: only one target each. Default may fan-out to catch orphans.
+            $handleKey = $source.'|'.$normalizedHandle;
+            if ($normalizedHandle !== 'default' && isset($seen[$handleKey])) {
+                return;
+            }
+            if ($normalizedHandle === 'default' && ! $allowDefaultFanOut && isset($seen[$handleKey])) {
+                return;
+            }
+
+            $seen[$key] = true;
+            $seen[$handleKey] = true;
             $edges[] = [
-                'id' => trim((string) ($rawEdge['id'] ?? '')) ?: ('e'.$edgeIndex),
+                'id' => 'e'.$edgeIndex,
                 'source' => $source,
                 'target' => $target,
                 'sourceHandle' => $handle,
@@ -578,29 +619,386 @@ PROMPT;
                 'type' => 'default',
             ];
             $edgeIndex++;
+        };
+
+        foreach ($rawEdges as $rawEdge) {
+            if (! is_array($rawEdge)) {
+                continue;
+            }
+
+            $source = trim((string) ($rawEdge['source'] ?? ''));
+            $target = trim((string) ($rawEdge['target'] ?? ''));
+            $handle = trim((string) ($rawEdge['sourceHandle'] ?? 'default'));
+
+            // Map button title / loose handles onto real button ids when possible.
+            if (isset($nodesById[$source]) && ($nodesById[$source]['type'] ?? '') === 'interactiveMessage') {
+                $handle = $this->normalizeInteractiveHandle($nodesById[$source], $handle);
+            }
+
+            $addEdge($source, $target, $handle);
         }
 
-        if ($edges === [] && count($nodes) > 1) {
-            for ($i = 0; $i < count($nodes) - 1; $i++) {
-                if (in_array($nodes[$i]['type'], ['jumpToStep', 'interactiveMessage'], true)) {
+        // Sort nodes left-to-right, top-to-bottom for sensible auto-wiring.
+        $ordered = $nodes;
+        usort($ordered, static function (array $a, array $b): int {
+            $ax = (float) ($a['position']['x'] ?? 0);
+            $bx = (float) ($b['position']['x'] ?? 0);
+            if ($ax === $bx) {
+                return ((float) ($a['position']['y'] ?? 0)) <=> ((float) ($b['position']['y'] ?? 0));
+            }
+
+            return $ax <=> $bx;
+        });
+
+        $entryId = $this->chatbotEntryNodeId($ordered);
+
+        // Wire interactive buttons that are missing targets.
+        foreach ($ordered as $node) {
+            if (($node['type'] ?? '') !== 'interactiveMessage') {
+                continue;
+            }
+
+            $buttons = is_array($node['data']['buttons'] ?? null) ? $node['data']['buttons'] : [];
+            foreach ($buttons as $buttonIndex => $button) {
+                if (! is_array($button)) {
                     continue;
                 }
-                $edges[] = [
-                    'id' => 'e'.($i + 1),
-                    'source' => $nodes[$i]['id'],
-                    'target' => $nodes[$i + 1]['id'],
-                    'sourceHandle' => 'default',
-                    'targetHandle' => 'default',
-                    'type' => 'default',
-                ];
+                $buttonId = trim((string) ($button['id'] ?? ''));
+                if ($buttonId === '') {
+                    continue;
+                }
+                $handleKey = $node['id'].'|'.strtolower($buttonId);
+                if (isset($seen[$handleKey])) {
+                    continue;
+                }
+
+                $target = $this->pickBranchTarget($ordered, $node, $edges, $entryId, $buttonIndex);
+                if ($target !== null) {
+                    $addEdge($node['id'], $target, $buttonId);
+                }
             }
         }
 
-        return [
-            'nodes' => array_values($nodes),
-            'edges' => array_values($edges),
-            'viewport' => ['x' => 20, 'y' => 20, 'zoom' => 0.8],
-        ];
+        // Wire linear nodes that have no outgoing edge.
+        foreach ($ordered as $index => $node) {
+            $type = (string) ($node['type'] ?? '');
+            if (in_array($type, ['interactiveMessage', 'jumpToStep'], true)) {
+                continue;
+            }
+
+            if ($this->nodeHasOutgoing($node['id'], $edges)) {
+                continue;
+            }
+
+            $next = $this->pickLinearNext($ordered, $index, $edges, $entryId);
+            if ($next !== null) {
+                $addEdge($node['id'], $next, 'default');
+            }
+        }
+
+        // Attach orphan nodes (no incoming, not entry) from the nearest previous linear node.
+        foreach ($ordered as $index => $node) {
+            if ($node['id'] === $entryId) {
+                continue;
+            }
+            if ($this->nodeHasIncoming($node['id'], $edges)) {
+                continue;
+            }
+
+            $donor = $this->pickDonorForOrphan($ordered, $index, $edges);
+            if ($donor === null) {
+                continue;
+            }
+
+            $donorNode = $nodesById[$donor] ?? null;
+            if ($donorNode !== null && ($donorNode['type'] ?? '') === 'interactiveMessage') {
+                $freeHandle = $this->firstFreeButtonHandle($donorNode, $edges);
+                if ($freeHandle !== null) {
+                    $addEdge($donor, $node['id'], $freeHandle);
+                }
+
+                continue;
+            }
+
+            if (! $this->nodeHasOutgoing($donor, $edges)) {
+                $addEdge($donor, $node['id'], 'default');
+
+                continue;
+            }
+
+            // Last resort: fan-out from nearest previous linear node so nothing stays disconnected.
+            $type = (string) (($nodesById[$donor]['type'] ?? ''));
+            if (! in_array($type, ['interactiveMessage', 'jumpToStep'], true)) {
+                $addEdge($donor, $node['id'], 'default', true);
+            }
+        }
+
+        return array_values($edges);
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     */
+    private function normalizeInteractiveHandle(array $node, string $handle): string
+    {
+        $handle = trim($handle);
+        if ($handle === '' || strtolower($handle) === 'null') {
+            return 'default';
+        }
+
+        $buttons = is_array($node['data']['buttons'] ?? null) ? $node['data']['buttons'] : [];
+        $ids = [];
+        $titles = [];
+        foreach ($buttons as $button) {
+            if (! is_array($button)) {
+                continue;
+            }
+            $id = trim((string) ($button['id'] ?? ''));
+            $title = strtolower(trim((string) ($button['title'] ?? '')));
+            if ($id !== '') {
+                $ids[strtolower($id)] = $id;
+                if ($title !== '') {
+                    $titles[$title] = $id;
+                }
+            }
+        }
+
+        $lower = strtolower($handle);
+        if (isset($ids[$lower])) {
+            return $ids[$lower];
+        }
+        if (isset($titles[$lower])) {
+            return $titles[$lower];
+        }
+
+        // output_1 / reply-0 style fallbacks → first/Nth button.
+        if (preg_match('/^(?:output_|btn_|reply-?)(\d+)$/i', $handle, $matches) === 1) {
+            $n = max(0, ((int) $matches[1]) - (str_starts_with(strtolower($handle), 'reply') ? 0 : 1));
+            $list = array_values($ids);
+            if (isset($list[$n])) {
+                return $list[$n];
+            }
+            if (str_starts_with(strtolower($handle), 'reply') && isset($list[(int) $matches[1]])) {
+                return $list[(int) $matches[1]];
+            }
+        }
+
+        return $handle;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $ordered
+     */
+    private function chatbotEntryNodeId(array $ordered): string
+    {
+        foreach ($ordered as $node) {
+            if (($node['type'] ?? '') === 'welcomeMessage'
+                && trim((string) ($node['data']['triggerKeyword'] ?? '')) !== ''
+            ) {
+                return (string) $node['id'];
+            }
+        }
+
+        return (string) ($ordered[0]['id'] ?? '');
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $edges
+     */
+    private function nodeHasOutgoing(string $nodeId, array $edges): bool
+    {
+        foreach ($edges as $edge) {
+            if ((string) ($edge['source'] ?? '') === $nodeId) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $edges
+     */
+    private function nodeHasIncoming(string $nodeId, array $edges): bool
+    {
+        foreach ($edges as $edge) {
+            if ((string) ($edge['target'] ?? '') === $nodeId) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $ordered
+     * @param  list<array<string, mixed>>  $edges
+     */
+    private function pickBranchTarget(array $ordered, array $sourceNode, array $edges, string $entryId, int $buttonIndex): ?string
+    {
+        $sourceId = (string) $sourceNode['id'];
+        $sourceX = (float) ($sourceNode['position']['x'] ?? 0);
+        $sourceY = (float) ($sourceNode['position']['y'] ?? 0);
+
+        $candidates = [];
+        foreach ($ordered as $node) {
+            $id = (string) $node['id'];
+            if ($id === $sourceId || $id === $entryId) {
+                continue;
+            }
+            if (($node['type'] ?? '') === 'jumpToStep') {
+                continue;
+            }
+            // Prefer still-unwired branch destinations.
+            if ($this->nodeHasIncoming($id, $edges)) {
+                continue;
+            }
+            $x = (float) ($node['position']['x'] ?? 0);
+            $y = (float) ($node['position']['y'] ?? 0);
+            if ($x + 20 < $sourceX) {
+                continue;
+            }
+            $candidates[] = [
+                'id' => $id,
+                'score' => abs($y - ($sourceY + ($buttonIndex * 160))) + max(0, $x - $sourceX) * 0.25,
+            ];
+        }
+
+        if ($candidates === []) {
+            // Fall back to any node to the right, even if already targeted.
+            foreach ($ordered as $node) {
+                $id = (string) $node['id'];
+                if ($id === $sourceId || $id === $entryId) {
+                    continue;
+                }
+                $x = (float) ($node['position']['x'] ?? 0);
+                if ($x >= $sourceX) {
+                    return $id;
+                }
+            }
+
+            return null;
+        }
+
+        usort($candidates, static fn (array $a, array $b): int => $a['score'] <=> $b['score']);
+
+        return $candidates[0]['id'];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $ordered
+     * @param  list<array<string, mixed>>  $edges
+     */
+    private function pickLinearNext(array $ordered, int $index, array $edges, string $entryId): ?string
+    {
+        $source = $ordered[$index];
+        $sourceId = (string) $source['id'];
+        $sourceX = (float) ($source['position']['x'] ?? 0);
+        $sourceY = (float) ($source['position']['y'] ?? 0);
+
+        $bestId = null;
+        $bestScore = null;
+        foreach ($ordered as $j => $node) {
+            if ($j === $index) {
+                continue;
+            }
+            $id = (string) $node['id'];
+            if ($id === $entryId && $sourceId !== $entryId) {
+                // Don't loop back to entry as the default linear next.
+                continue;
+            }
+            if (($node['type'] ?? '') === 'jumpToStep') {
+                continue;
+            }
+            $x = (float) ($node['position']['x'] ?? 0);
+            $y = (float) ($node['position']['y'] ?? 0);
+            if ($x + 10 < $sourceX) {
+                continue;
+            }
+            $score = ($x - $sourceX) + abs($y - $sourceY) * 1.5;
+            // Prefer unwired destinations slightly.
+            if (! $this->nodeHasIncoming($id, $edges)) {
+                $score -= 40;
+            }
+            if ($bestScore === null || $score < $bestScore) {
+                $bestScore = $score;
+                $bestId = $id;
+            }
+        }
+
+        return $bestId;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $ordered
+     * @param  list<array<string, mixed>>  $edges
+     */
+    private function pickDonorForOrphan(array $ordered, int $orphanIndex, array $edges): ?string
+    {
+        $orphan = $ordered[$orphanIndex];
+        $orphanX = (float) ($orphan['position']['x'] ?? 0);
+        $orphanY = (float) ($orphan['position']['y'] ?? 0);
+
+        $bestFreeId = null;
+        $bestFreeScore = null;
+        $bestAnyId = null;
+        $bestAnyScore = null;
+
+        for ($i = $orphanIndex - 1; $i >= 0; $i--) {
+            $candidate = $ordered[$i];
+            $type = (string) ($candidate['type'] ?? '');
+            if ($type === 'jumpToStep') {
+                continue;
+            }
+            $id = (string) $candidate['id'];
+            $x = (float) ($candidate['position']['x'] ?? 0);
+            $y = (float) ($candidate['position']['y'] ?? 0);
+            $score = ($orphanX - $x) + abs($orphanY - $y) * 1.25;
+
+            $hasFreeSlot = $type === 'interactiveMessage'
+                ? $this->firstFreeButtonHandle($candidate, $edges) !== null
+                : ! $this->nodeHasOutgoing($id, $edges);
+
+            if ($hasFreeSlot && ($bestFreeScore === null || $score < $bestFreeScore)) {
+                $bestFreeScore = $score;
+                $bestFreeId = $id;
+            }
+
+            if ($type !== 'interactiveMessage' && ($bestAnyScore === null || $score < $bestAnyScore)) {
+                $bestAnyScore = $score;
+                $bestAnyId = $id;
+            }
+        }
+
+        return $bestFreeId ?? $bestAnyId;
+    }
+
+    /**
+     * @param  array<string, mixed>  $node
+     * @param  list<array<string, mixed>>  $edges
+     */
+    private function firstFreeButtonHandle(array $node, array $edges): ?string
+    {
+        $buttons = is_array($node['data']['buttons'] ?? null) ? $node['data']['buttons'] : [];
+        $used = [];
+        foreach ($edges as $edge) {
+            if ((string) ($edge['source'] ?? '') !== (string) $node['id']) {
+                continue;
+            }
+            $used[strtolower((string) ($edge['sourceHandle'] ?? ''))] = true;
+        }
+
+        foreach ($buttons as $button) {
+            if (! is_array($button)) {
+                continue;
+            }
+            $id = trim((string) ($button['id'] ?? ''));
+            if ($id !== '' && ! isset($used[strtolower($id)])) {
+                return $id;
+            }
+        }
+
+        return null;
     }
 
     /**
