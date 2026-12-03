@@ -23,40 +23,63 @@
   </button>
 
   @once
-    <dialog
+    <div
       id="automation-ai-create-modal"
-      class="w-[min(560px,calc(100vw-2rem))] rounded-2xl border border-border bg-elevated p-0 text-text-primary shadow-xl backdrop:bg-black/40"
+      class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="automation-ai-create-title"
+      data-modal
     >
-      <form method="dialog" class="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-        <div>
-          <h2 class="text-lg font-semibold" data-automation-ai-title>Create with AI</h2>
-          <p class="mt-1 text-sm text-text-subtle">Describe what you need. We will draft it with Tittu Gateway and open the editor.</p>
+      <div class="w-full max-w-md rounded-t-[20px] bg-elevated p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-xl sm:p-6 sm:pb-6">
+        <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" aria-hidden="true"></div>
+        <div class="flex items-start justify-between gap-3">
+          <div class="min-w-0">
+            <h3 id="automation-ai-create-title" class="text-lg font-semibold text-text-primary" data-automation-ai-title>
+              Create with AI
+            </h3>
+            <p class="mt-1 text-sm text-text-muted">Describe what you need. We will draft it and open the editor.</p>
+          </div>
+          <button
+            type="button"
+            data-automation-ai-cancel
+            class="flex size-9 shrink-0 items-center justify-center rounded-lg text-xl text-text-muted hover:bg-muted-surface hover:text-text-body"
+            aria-label="Close"
+          >&times;</button>
         </div>
-        <button type="submit" class="rounded-lg px-2 py-1 text-lg leading-none text-text-subtle hover:bg-surface" aria-label="Close">&times;</button>
-      </form>
 
-      <div class="space-y-4 px-5 py-4">
-        <label class="flex flex-col gap-1.5 text-sm">
-          <span class="font-semibold">Your prompt</span>
-          <textarea
-            id="automation-ai-prompt"
-            rows="5"
-            maxlength="2000"
-            class="rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-green-500"
-            placeholder="Example: Welcome new leads, ask their city, then share pricing and hand off to a human."
-          ></textarea>
-        </label>
-        <p id="automation-ai-error" class="hidden text-sm font-medium text-red-600"></p>
-        <p id="automation-ai-status" class="hidden text-sm text-text-subtle"></p>
+        <div class="mt-4 flex flex-col gap-4">
+          <div class="flex flex-col gap-1.5">
+            <label for="automation-ai-prompt" class="text-sm font-semibold text-text-body">Your prompt</label>
+            <textarea
+              id="automation-ai-prompt"
+              rows="5"
+              maxlength="2000"
+              class="w-full rounded-lg border border-divider bg-surface px-4 py-3 text-sm text-text-body outline-none focus:border-green-500"
+              placeholder="Example: Welcome new leads, ask their city, then share pricing and hand off to a human."
+            ></textarea>
+          </div>
+          <p id="automation-ai-error" class="hidden rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700"></p>
+          <p id="automation-ai-status" class="hidden text-sm text-text-muted"></p>
+          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+            <button
+              type="button"
+              data-automation-ai-cancel
+              class="min-h-11 rounded-lg border border-divider bg-surface px-4 py-2.5 text-sm font-semibold text-text-body"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              data-automation-ai-submit
+              class="min-h-11 rounded-lg bg-green-500 px-4 py-2.5 text-sm font-semibold text-white"
+            >
+              Generate draft
+            </button>
+          </div>
+        </div>
       </div>
-
-      <div class="flex justify-end gap-2 border-t border-border px-5 py-4">
-        <button type="button" data-automation-ai-cancel class="rounded-lg border border-border px-4 py-2 text-sm font-semibold">Cancel</button>
-        <button type="button" data-automation-ai-submit class="rounded-lg bg-green-500 px-4 py-2 text-sm font-semibold text-white hover:bg-green-600">
-          Generate draft
-        </button>
-      </div>
-    </dialog>
+    </div>
 
     <script>
       (function () {
@@ -99,6 +122,21 @@
           statusEl.classList.remove('hidden');
         }
 
+        function openModal() {
+          if (!modal) return;
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          if (promptEl) {
+            setTimeout(function () { promptEl.focus(); }, 100);
+          }
+        }
+
+        function closeModal() {
+          if (!modal) return;
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+
         function openFor(type) {
           activeType = type || 'chatbot';
           var label = activeType === 'drip' ? 'drip campaign' : (activeType === 'flow' ? 'WhatsApp flow' : 'chatbot');
@@ -106,9 +144,7 @@
           if (promptEl) promptEl.value = '';
           setError('');
           setStatus('');
-          if (modal && typeof modal.showModal === 'function') {
-            modal.showModal();
-          }
+          openModal();
         }
 
         document.addEventListener('click', function (event) {
@@ -119,7 +155,7 @@
           }
 
           if (event.target.closest('[data-automation-ai-cancel]')) {
-            if (modal) modal.close();
+            closeModal();
             return;
           }
 
@@ -134,7 +170,7 @@
 
           submitting = true;
           setError('');
-          setStatus('Generating with Tittu Gateway…');
+          setStatus('Generating draft…');
 
           fetch(endpoint, {
             method: 'POST',
@@ -177,6 +213,12 @@
               submitting = false;
             });
         });
+
+        if (modal) {
+          modal.addEventListener('click', function (e) {
+            if (e.target === modal) closeModal();
+          });
+        }
       })();
     </script>
   @endonce
