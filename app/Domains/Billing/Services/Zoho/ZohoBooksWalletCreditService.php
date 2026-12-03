@@ -294,17 +294,34 @@ class ZohoBooksWalletCreditService
             return $cached;
         }
 
-        $email = trim((string) ($user->email ?: $tenant->email ?: ''));
-        $found = $email !== '' ? $this->searchContactIdByEmail($accessToken, $email) : null;
+        $email = strtolower(trim((string) ($user->email ?: $tenant->email ?: '')));
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException(
+                'Unable to create Zoho Books contact: account email is missing or invalid. Update the customer email and retry.'
+            );
+        }
+
+        $found = $this->searchContactIdByEmail($accessToken, $email);
         if ($found) {
             $this->persistTenantZohoContact($tenant, $found);
 
             return $found;
         }
 
-        $created = $this->createContactInZohoBooks($accessToken, $tenant, $user, $billingAddress);
-        if (! $created) {
-            throw new RuntimeException('Unable to create Zoho Books contact for this account.');
+        try {
+            $created = $this->createContactInZohoBooks($accessToken, $tenant, $user, $billingAddress, $email);
+        } catch (RuntimeException $exception) {
+            // Duplicate / race: another contact may already own this email.
+            if ($this->isDuplicateContactError($exception->getMessage())) {
+                $existing = $this->searchContactIdByEmail($accessToken, $email);
+                if ($existing) {
+                    $this->persistTenantZohoContact($tenant, $existing);
+
+                    return $existing;
+                }
+            }
+
+            throw $exception;
         }
 
         $this->persistTenantZohoContact($tenant, $created);
@@ -326,29 +343,47 @@ class ZohoBooksWalletCreditService
     private function searchContactIdByEmail(string $accessToken, string $email): ?string
     {
         $orgId = $this->organizationId();
-        $url = $this->booksBaseUrl().'/contacts?organization_id='.rawurlencode($orgId)
-            .'&search_text='.rawurlencode($email);
+        $needle = strtolower(trim($email));
 
-        $response = Http::withHeaders($this->orgHeaders($accessToken))->timeout(45)->get($url);
-        if (! $response->successful()) {
-            Log::warning('Zoho Books contact search failed', ['status' => $response->status()]);
+        // Prefer primary-contact email filter; then contains; then free-text.
+        $queries = [
+            ['url' => $this->booksBaseUrl().'/contacts?organization_id='.rawurlencode($orgId)
+                .'&contact_type=customer&email='.rawurlencode($email), 'exact' => false],
+            ['url' => $this->booksBaseUrl().'/contacts?organization_id='.rawurlencode($orgId)
+                .'&contact_type=customer&email_contains='.rawurlencode($email), 'exact' => true],
+            ['url' => $this->booksBaseUrl().'/contacts?organization_id='.rawurlencode($orgId)
+                .'&search_text='.rawurlencode($email), 'exact' => true],
+        ];
 
-            return null;
-        }
+        foreach ($queries as $query) {
+            $response = Http::withHeaders($this->orgHeaders($accessToken))->timeout(45)->get($query['url']);
+            if (! $response->successful()) {
+                Log::warning('Zoho Books contact search failed', [
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
 
-        $contacts = $response->json()['contacts'] ?? [];
-        if (! is_array($contacts)) {
-            return null;
-        }
-
-        $needle = strtolower($email);
-        foreach ($contacts as $row) {
-            if (! is_array($row) || empty($row['contact_id'])) {
                 continue;
             }
-            $rowEmail = strtolower(trim((string) ($row['email'] ?? '')));
-            if ($rowEmail === $needle) {
-                return (string) $row['contact_id'];
+
+            $contacts = $response->json()['contacts'] ?? [];
+            if (! is_array($contacts) || $contacts === []) {
+                continue;
+            }
+
+            foreach ($contacts as $row) {
+                if (! is_array($row) || empty($row['contact_id'])) {
+                    continue;
+                }
+
+                if (! $query['exact']) {
+                    return (string) $row['contact_id'];
+                }
+
+                $rowEmail = strtolower(trim((string) ($row['email'] ?? '')));
+                if ($rowEmail === $needle) {
+                    return (string) $row['contact_id'];
+                }
             }
         }
 
@@ -360,17 +395,27 @@ class ZohoBooksWalletCreditService
         Tenant $tenant,
         User $user,
         ?BillingAddress $billingAddress,
-    ): ?string {
+        string $email,
+    ): string {
         $name = trim((string) ($user->name ?: $tenant->name ?: $tenant->company_name ?: 'WapApp Customer'));
-        $email = trim((string) ($user->email ?: $tenant->email ?: ''));
         $phone = trim((string) ($user->phone ?? $tenant->phone ?? $billingAddress?->phone ?? ''));
+        $parts = preg_split('/\s+/', $name !== '' ? $name : 'WapApp Customer', 2) ?: ['WapApp', 'Customer'];
 
+        // Email belongs on the primary contact person only. Sending the same email
+        // on both contact + contact_persons is rejected by newer Zoho Books orgs.
         $contactData = [
             'contact_name' => $name !== '' ? $name : 'WapApp Customer',
+            'contact_type' => 'customer',
             'company_name' => (string) ($billingAddress?->company_name ?: $tenant->company_name ?: $name),
-            'email' => $email,
             'phone' => $phone,
             'mobile' => $phone,
+            'contact_persons' => [[
+                'first_name' => $parts[0] ?? 'WapApp',
+                'last_name' => $parts[1] ?? 'Customer',
+                'email' => $email,
+                'mobile' => $phone,
+                'is_primary_contact' => true,
+            ]],
         ];
 
         if ($billingAddress) {
@@ -402,27 +447,42 @@ class ZohoBooksWalletCreditService
             }
         }
 
-        $parts = preg_split('/\s+/', $name, 2) ?: [$name];
-        $contactData['contact_persons'] = [[
-            'first_name' => $parts[0] ?? $name,
-            'last_name' => $parts[1] ?? '',
-            'email' => $email,
-            'mobile' => $phone,
-            'is_primary_contact' => true,
-        ]];
-
         $orgId = $this->organizationId();
         $url = $this->booksBaseUrl().'/contacts?organization_id='.rawurlencode($orgId);
         $response = Http::withHeaders($this->orgHeaders($accessToken))->timeout(60)->post($url, $contactData);
 
         if (! $response->successful()) {
-            Log::error('Zoho Books contact create failed', ['body' => $response->body()]);
+            $body = $response->json();
+            $message = is_array($body)
+                ? (string) ($body['message'] ?? json_encode($body))
+                : $response->body();
 
-            return null;
+            Log::error('Zoho Books contact create failed', [
+                'status' => $response->status(),
+                'body' => $response->body(),
+                'email' => $email,
+                'tenant_id' => $tenant->id,
+            ]);
+
+            throw new RuntimeException('Unable to create Zoho Books contact for this account: '.$message);
         }
 
         $contactId = $response->json('contact.contact_id');
+        if (! filled($contactId)) {
+            throw new RuntimeException('Unable to create Zoho Books contact for this account: Zoho returned no contact_id.');
+        }
 
-        return $contactId ? (string) $contactId : null;
+        return (string) $contactId;
+    }
+
+    private function isDuplicateContactError(string $message): bool
+    {
+        $normalized = strtolower($message);
+
+        return str_contains($normalized, 'already exist')
+            || str_contains($normalized, 'already exists')
+            || str_contains($normalized, 'duplicate')
+            || str_contains($normalized, 'contact name already')
+            || str_contains($normalized, 'email already');
     }
 }
