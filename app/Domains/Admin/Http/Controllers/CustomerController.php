@@ -67,6 +67,61 @@ class CustomerController extends Controller
         ]);
     }
 
+    public function create(): View
+    {
+        return view('admin.customers.create', [
+            'plans' => Plan::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'uuid', 'name', 'price', 'currency']),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'company_name' => ['required', 'string', 'max:191'],
+            'owner_name' => ['required', 'string', 'max:191'],
+            'email' => ['required', 'email', 'max:191'],
+            'phone' => ['required', 'string', 'max:32'],
+            'password' => ['required', 'string', 'min:8', 'max:100'],
+            'plan' => PublicId::uuidExistsRules(Plan::class, nullable: false),
+            'timezone' => ['nullable', 'string', 'max:64'],
+            'country_code' => ['nullable', 'string', 'size:2'],
+            'validity_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
+        ]);
+
+        $plan = PublicId::find(Plan::class, $validated['plan']);
+        abort_if($plan === null || ! $plan->is_active, 422, 'Select an active plan.');
+
+        $tenant = $this->customers->create([
+            'company_name' => $validated['company_name'],
+            'owner_name' => $validated['owner_name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'],
+            'password' => $validated['password'],
+            'plan_id' => (int) $plan->id,
+            'timezone' => $validated['timezone'] ?? null,
+            'country_code' => $validated['country_code'] ?? null,
+            'validity_days' => isset($validated['validity_days']) ? (int) $validated['validity_days'] : null,
+        ]);
+
+        try {
+            app(\App\Domains\Admin\Services\AdminNotificationService::class)->notifyNewCustomer(
+                tenantId: $tenant->id,
+                name: (string) ($tenant->company_name ?: $tenant->name),
+                email: (string) $tenant->email,
+            );
+        } catch (\Throwable) {
+            // Non-blocking.
+        }
+
+        return redirect()
+            ->route('admin.customers.show', $tenant)
+            ->with('status', 'Customer created. They can log in with the email and password you set.');
+    }
+
     public function show(Tenant $tenant): View
     {
         return view('admin.customers.show', array_merge(

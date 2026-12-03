@@ -5,10 +5,15 @@ declare(strict_types=1);
 namespace App\Domains\Admin\Services;
 
 use App\Domains\Admin\Support\AdminListQuery;
+use App\Domains\Tenancy\Services\TenantDatabaseNamingService;
+use App\Domains\Tenancy\Services\TenantProvisioner;
+use App\Domains\Tenancy\Services\TenantSlugService;
 use App\Enums\MessageDirection;
 use App\Enums\MessageStatus;
 use App\Enums\SubscriptionStatus;
 use App\Enums\TenantStatus;
+use App\Enums\TenantUserAccountType;
+use App\Enums\UserRole;
 use App\Models\Campaign;
 use App\Models\Contact;
 use App\Models\Message;
@@ -17,12 +22,15 @@ use App\Models\Subscription;
 use App\Models\Template;
 use App\Models\Tenant;
 use App\Models\TenantUserAccess;
+use App\Models\User;
 use App\Models\WalletAccount;
 use App\Models\WalletTransaction;
 use App\Models\WhatsappLine;
+use App\Support\PhoneNormalizer;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 
 class CustomerAdminService
 {
@@ -683,5 +691,180 @@ class CustomerAdminService
         $tenant->save();
 
         return $tenant->fresh() ?? $tenant;
+    }
+
+    /**
+     * Provision a new tenant + owner login from the admin panel.
+     *
+     * @param  array{
+     *     company_name: string,
+     *     owner_name: string,
+     *     email: string,
+     *     phone: string,
+     *     password: string,
+     *     plan_id: int,
+     *     timezone?: string|null,
+     *     country_code?: string|null,
+     *     validity_days?: int|null
+     * }  $data
+     */
+    public function create(array $data): Tenant
+    {
+        $email = strtolower(trim((string) $data['email']));
+        $companyName = trim((string) $data['company_name']);
+        $ownerName = trim((string) $data['owner_name']);
+        $phoneRaw = trim((string) $data['phone']);
+        $phone = PhoneNormalizer::normalize($phoneRaw) ?? preg_replace('/\D+/', '', $phoneRaw) ?: $phoneRaw;
+        $password = (string) $data['password'];
+        $timezone = trim((string) ($data['timezone'] ?? '')) ?: 'Asia/Kolkata';
+        $countryCode = strtoupper(trim((string) ($data['country_code'] ?? '')) ?: 'IN');
+
+        if (TenantUserAccess::findActiveByEmail($email) !== null) {
+            throw ValidationException::withMessages([
+                'email' => 'This email is already registered to a customer account.',
+            ]);
+        }
+
+        if (Tenant::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
+            throw ValidationException::withMessages([
+                'email' => 'A customer with this email already exists.',
+            ]);
+        }
+
+        if (
+            $phone !== ''
+            && Tenant::query()
+                ->whereNotNull('phone')
+                ->where('phone', '!=', '')
+                ->where(function ($query) use ($phone, $phoneRaw): void {
+                    $query->where('phone', $phone)->orWhere('phone', $phoneRaw);
+                })
+                ->exists()
+        ) {
+            throw ValidationException::withMessages([
+                'phone' => 'A customer with this phone number already exists.',
+            ]);
+        }
+
+        $plan = Plan::query()->whereKey((int) $data['plan_id'])->where('is_active', true)->first();
+        if ($plan === null) {
+            throw ValidationException::withMessages([
+                'plan' => 'Select an active plan.',
+            ]);
+        }
+
+        $slugService = app(TenantSlugService::class);
+        $namingService = app(TenantDatabaseNamingService::class);
+        $tenantSlug = $slugService->generateUnique($companyName !== '' ? $companyName : $email);
+
+        $validityDays = isset($data['validity_days']) && (int) $data['validity_days'] > 0
+            ? (int) $data['validity_days']
+            : max(1, $plan->resolvedValidityDays());
+
+        $tenant = Tenant::query()->create([
+            'id' => $tenantSlug,
+            'database_name' => $namingService->forTenantId($tenantSlug),
+            'name' => $companyName,
+            'company_name' => $companyName,
+            'email' => $email,
+            'phone' => $phone,
+            'status' => TenantStatus::Active,
+            'plan_id' => $plan->id,
+            'timezone' => $timezone,
+            'locale' => 'en',
+            'country_code' => $countryCode,
+            'provisioned_at' => now(),
+            'settings' => [
+                'valid_until' => now()->addDays($validityDays)->toDateString(),
+                'source' => 'admin_create',
+            ],
+        ]);
+
+        $tenant->domains()->create([
+            'domain' => $tenantSlug,
+            'is_primary' => true,
+        ]);
+
+        app(TenantProvisioner::class)->ensureDatabase($tenant);
+
+        [$firstName, $lastName] = $this->splitOwnerName($ownerName);
+
+        tenancy()->initialize($tenant);
+
+        try {
+            $owner = User::query()->create([
+                'name' => $ownerName,
+                'first_name' => $firstName,
+                'last_name' => $lastName,
+                'email' => $email,
+                'phone' => $phone,
+                'password' => $password,
+                'role' => UserRole::Owner,
+                'is_active' => true,
+            ]);
+            $owner->forceFill(['email_verified_at' => now()])->save();
+        } finally {
+            tenancy()->end();
+        }
+
+        TenantUserAccess::query()->create([
+            'email' => $email,
+            'phone' => $phone !== '' ? $phone : null,
+            'tenant_id' => $tenant->id,
+            'account_type' => TenantUserAccountType::Owner,
+            'is_active' => true,
+        ]);
+
+        // Sync tenant subscription row with plan + validity.
+        $tenant = $this->assignPlan($tenant->fresh() ?? $tenant, (int) $plan->id);
+
+        // Honour admin override for validity when provided.
+        if (isset($data['validity_days']) && (int) $data['validity_days'] > 0) {
+            $endsAt = now()->addDays((int) $data['validity_days'])->endOfDay();
+            $settings = is_array($tenant->settings) ? $tenant->settings : [];
+            $settings['valid_until'] = $endsAt->toDateString();
+            $tenant->settings = $settings;
+            $tenant->save();
+
+            try {
+                if (tenancy()->initialized) {
+                    tenancy()->end();
+                }
+                tenancy()->initialize($tenant);
+                $subscription = Subscription::query()
+                    ->where('status', SubscriptionStatus::Active)
+                    ->latest('id')
+                    ->first();
+                $subscription?->forceFill(['ends_at' => $endsAt])->save();
+            } catch (\Throwable) {
+                // Central valid_until is enough if tenant subscription row is missing.
+            } finally {
+                if (tenancy()->initialized) {
+                    tenancy()->end();
+                }
+            }
+        }
+
+        if (tenancy()->initialized) {
+            tenancy()->end();
+        }
+
+        return $tenant->fresh(['plan']) ?? $tenant;
+    }
+
+    /** @return array{0: string, 1: string} */
+    private function splitOwnerName(string $ownerName): array
+    {
+        $parts = preg_split('/\s+/', trim($ownerName), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $firstName = (string) ($parts[0] ?? $ownerName);
+        $lastName = count($parts) > 1
+            ? (string) $parts[count($parts) - 1]
+            : 'User';
+
+        if ($firstName === $lastName) {
+            $lastName = 'User';
+        }
+
+        return [$firstName, $lastName];
     }
 }

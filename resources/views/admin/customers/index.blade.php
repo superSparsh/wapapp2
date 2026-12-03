@@ -4,6 +4,7 @@
       <h1 class="text-2xl font-bold text-text-primary">Customers</h1>
       <p class="text-sm text-text-subtle opacity-70">Tenants / accounts on the platform.</p>
     </div>
+    <a href="{{ route('admin.customers.create') }}" class="rounded-lg bg-green-500 px-3 py-2 text-xs font-semibold text-white hover:bg-green-600">Create customer</a>
   </div>
 
   <x-admin.filter-bar

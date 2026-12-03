@@ -81,6 +81,8 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::get('/customer-view', CustomerViewController::class)->name('customer-view');
 
         Route::get('/customers', [CustomerController::class, 'index'])->name('customers.index');
+        Route::get('/customers/create', [CustomerController::class, 'create'])->name('customers.create');
+        Route::post('/customers', [CustomerController::class, 'store'])->name('customers.store');
         Route::get('/customers/{tenant}', [CustomerController::class, 'show'])->name('customers.show');
         Route::get('/customers/{tenant}/edit', [CustomerController::class, 'edit'])->name('customers.edit');
         Route::get('/customers/{tenant}/activity-logs', [CustomerController::class, 'activityLogs'])->name('customers.activity-logs');
