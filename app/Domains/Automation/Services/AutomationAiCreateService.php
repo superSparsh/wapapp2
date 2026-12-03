@@ -8,6 +8,7 @@ use App\Domains\AiBot\Services\Providers\TittuGatewayProvider;
 use App\Domains\AiBot\Support\AiTestBotUserMessage;
 use App\Domains\Chatbot\Services\ChatbotFlowService;
 use App\Domains\Drip\Services\DripCampaignService;
+use App\Domains\Drip\Services\DripFlowService;
 use App\Domains\Templates\Enums\TemplateStatus;
 use App\Domains\WhatsappFlow\Services\WhatsappFlowService;
 use App\Models\ChatbotFlow;
@@ -33,9 +34,16 @@ class AutomationAiCreateService
         'jumpToStep',
     ];
 
+    private const ALLOWED_DRIP_NODE_TYPES = [
+        'welcomeMessage',
+        'templateMessage',
+        'delay',
+    ];
+
     public function __construct(
         private readonly ChatbotFlowService $chatbotFlowService,
         private readonly DripCampaignService $dripCampaignService,
+        private readonly DripFlowService $dripFlowService,
         private readonly WhatsappFlowService $whatsappFlowService,
         private readonly TittuGatewayProvider $tittuGateway,
     ) {}
@@ -65,28 +73,29 @@ class AutomationAiCreateService
 
         return match ($type) {
             'chatbot' => $this->createChatbot($name, $summary, $draft['flow'] ?? null, $prompt),
-            'drip' => $this->createDrip($name, $summary),
-            default => $this->createFlow($name, $summary),
+            'drip' => $this->createDrip($name, $summary, $draft['flow'] ?? null, $prompt),
+            default => $this->createWhatsappFlow($name, $summary, $draft['flow_json'] ?? $draft['flow'] ?? null, $prompt),
         };
     }
 
     /**
-     * @return array{name: string, summary: string, flow?: array<string, mixed>|null}
+     * @return array{name: string, summary: string, flow?: array<string, mixed>|null, flow_json?: array<string, mixed>|null}
      */
     private function generateDraft(string $type, string $prompt): array
     {
         $apiKey = $this->platformTittuApiKey();
-        $templates = $type === 'chatbot' ? $this->availableTemplates() : [];
+        $templates = in_array($type, ['chatbot', 'drip'], true) ? $this->availableTemplates() : [];
 
         $system = match ($type) {
-            'chatbot' => $this->chatbotSystemPrompt($templates),
-            'drip' => $this->simpleDraftSystemPrompt('WhatsApp drip marketing campaign'),
-            default => $this->simpleDraftSystemPrompt('WhatsApp Flows form (Meta WhatsApp Flow)'),
+            'drip' => $this->dripSystemPrompt($templates),
+            'flow' => $this->whatsappFlowSystemPrompt(),
+            default => $this->chatbotSystemPrompt($templates),
         };
-
-        $userContent = $type === 'chatbot'
-            ? $this->chatbotUserPrompt($prompt, $templates)
-            : $prompt;
+        $userContent = match ($type) {
+            'drip' => $this->moduleUserPrompt('drip marketing sequence', $prompt, $templates),
+            'flow' => $this->moduleUserPrompt('WhatsApp Flow form', $prompt, []),
+            default => $this->chatbotUserPrompt($prompt, $templates),
+        };
 
         try {
             $result = $this->tittuGateway->chat([
@@ -95,8 +104,12 @@ class AutomationAiCreateService
             ], [
                 'api_key' => $apiKey,
                 'model' => (string) config('automation-ai.model', 'auto'),
-                'temperature' => $type === 'chatbot' ? 0.45 : 0.3,
-                'max_tokens' => $type === 'chatbot' ? 6000 : 400,
+                'temperature' => 0.4,
+                'max_tokens' => match ($type) {
+                    'chatbot' => 6000,
+                    'flow' => 3500,
+                    default => 2500,
+                },
             ]);
         } catch (\Throwable $exception) {
             $this->throwIfAiUnavailable($exception);
@@ -110,6 +123,7 @@ class AutomationAiCreateService
                 'name' => $this->fallbackName($type, $prompt),
                 'summary' => $this->clip($prompt, 400),
                 'flow' => null,
+                'flow_json' => null,
             ];
         }
 
@@ -129,6 +143,7 @@ class AutomationAiCreateService
                         'name' => $this->fallbackName($type, $prompt),
                         'summary' => $this->clip($prompt, 240),
                         'flow' => $flow,
+                        'flow_json' => null,
                     ];
                 }
             }
@@ -137,11 +152,19 @@ class AutomationAiCreateService
                 'name' => $this->fallbackName($type, $prompt),
                 'summary' => $text !== '' ? mb_substr($text, 0, 400) : $this->clip($prompt, 400),
                 'flow' => null,
+                'flow_json' => null,
             ];
         }
 
         $flow = $this->extractFlowPayload($parsed);
-        // If the model returned metadata but no usable graph, one focused retry helps quality.
+        $flowJson = is_array($parsed['flow_json'] ?? null) ? $parsed['flow_json'] : null;
+        if ($flowJson === null && is_array($parsed['screens'] ?? null)) {
+            $flowJson = [
+                'screens' => $parsed['screens'],
+                'first_screen' => $parsed['first_screen'] ?? ($parsed['screens'][0]['id'] ?? null),
+            ];
+        }
+
         if ($type === 'chatbot' && (! is_array($flow) || ! is_array($flow['nodes'] ?? null) || $flow['nodes'] === [])) {
             Log::warning('Automation AI draft missing flow.nodes, retrying', [
                 'keys' => array_keys($parsed),
@@ -161,6 +184,7 @@ class AutomationAiCreateService
             'name' => is_string($name) && trim($name) !== '' ? trim($name) : $this->fallbackName($type, $prompt),
             'summary' => is_string($summary) && trim($summary) !== '' ? trim($summary) : $this->clip($prompt, 240),
             'flow' => $flow,
+            'flow_json' => $flowJson,
         ];
     }
 
@@ -224,20 +248,21 @@ Return ONLY valid JSON (no markdown, no code fences) with keys:
 - summary: 1-2 sentences describing what this bot does for the end customer
 - flow: { nodes: [], edges: [], viewport: {x,y,zoom} }
 
-Follow the customer's description closely:
-- Cover the goals, options, questions, tone, and language they asked for.
-- If they write in Hindi / Hinglish / English, write ALL customer-facing messages in that same language.
-- Use their business context (product, service, city, pricing ask, lead capture, support, booking, etc.) in the copy — do not invent a generic support bot.
-- Menu buttons and branch replies must match the description (not generic Yes/No unless they asked for that).
-- Ask only for info they need (name, city, budget, issue, etc.) when relevant.
-- End each useful path with a clear next step (thank you / team will contact / how to continue).
+Language rule (required):
+- Write ALL customer-facing copy in clear English only (welcome text, buttons, questions, confirmations).
+- Even if the user prompt mixes other languages, output English message text.
 
 Follow the customer's description EXACTLY for welcome copy, menu labels, questions, and branch order. Do not invent a generic support bot.
+- Cover the goals, options, and questions they asked for.
+- Use their business context (product, service, city, pricing, lead capture, support, booking, etc.).
+- Menu buttons and branch replies must match the description.
+- Ask only for info they need (name, city, budget, issue, etc.) when relevant.
+- End each useful path with a clear next step (thank you / team will contact / how to continue).
 
 Use ONLY these enabled builder node types (never typingIndicator or dateTimeCondition):
 1) welcomeMessage — data: {label, messageType:"text", triggerKeyword, welcomeMessage}
    - One entry node with triggerKeyword (e.g. hi). All other welcomeMessage nodes use triggerKeyword "".
-   - Put the customer's exact welcome text in welcomeMessage when they provided it.
+   - Use the customer's welcome intent in welcomeMessage; keep the wording in English.
 2) delay — data: {label, delaySeconds} (3-20) optional
 3) waitForResponse — data: {label, variableName} — use when collecting free text (name, email, phone, requirement)
 4) interactiveMessage — EITHER buttons OR list:
@@ -268,15 +293,23 @@ PROMPT;
      */
     private function chatbotUserPrompt(string $prompt, array $templates): string
     {
+        return $this->moduleUserPrompt('WhatsApp chatbot conversation flow', $prompt, $templates);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $templates
+     */
+    private function moduleUserPrompt(string $label, string $prompt, array $templates): string
+    {
         $parts = [
-            'Build a WhatsApp chatbot draft from this customer description.',
+            "Build a {$label} draft from this customer description.",
             'Make it feel tailored to this exact request — not a generic template.',
+            'All customer-facing messages and labels must be in English only.',
             '',
             'CUSTOMER DESCRIPTION:',
             $prompt,
             '',
-            'Remember: match language, goals, menu options, and collected fields to the description.',
-            'The draft stays disabled (draft). Focus on excellent canvas content.',
+            'The draft stays disabled (draft). Focus on excellent editor content.',
         ];
 
         if ($templates !== []) {
@@ -286,6 +319,84 @@ PROMPT;
         }
 
         return implode("\n", $parts);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $templates
+     */
+    private function dripSystemPrompt(array $templates): string
+    {
+        $templateRule = $templates === []
+            ? 'No approved templates are available. Do NOT create templateMessage nodes — use welcomeMessage text steps instead.'
+            : 'You MAY use templateMessage only with templateId values from the provided approved template list.';
+
+        return <<<PROMPT
+You design WhatsApp drip marketing sequences (time-delayed campaigns), NOT chatbots and NOT WhatsApp Flow forms.
+Return ONLY valid JSON (no markdown) with keys:
+- name: short English title (max 60 chars)
+- summary: 1-2 English sentences
+- flow: { nodes: [], edges: [], viewport: {x,y,zoom} }
+
+Language: ALL message copy in English only.
+
+Allowed node types ONLY:
+1) welcomeMessage — data: {label, messageType:"text", welcomeMessage, triggerKeyword:""}
+2) delay — data: {label, delay_seconds} (use seconds; e.g. 3600=1 hour, 86400=1 day)
+3) templateMessage — data: {label, messageType:"template", templateId, templateCode, template_name}
+   - {$templateRule}
+
+Sequence rules:
+- Build a linear drip: message → delay → message → delay → ... (3 to 8 nodes).
+- First node should be a welcome/intro message. Do not use interactive menus or waitForResponse.
+- Wire every step with edges using sourceHandle "default".
+- Every node needs unique id, type, position {x,y}, data.
+- Do NOT invent chatbot-only nodes (interactiveMessage, waitForResponse, jumpToStep, typingIndicator).
+PROMPT;
+    }
+
+    private function whatsappFlowSystemPrompt(): string
+    {
+        return <<<'PROMPT'
+You design Meta WhatsApp Flow forms (multi-screen data collection), NOT chatbots and NOT drip campaigns.
+Return ONLY valid JSON (no markdown) with keys:
+- name: short English title (max 60 chars)
+- summary: 1-2 English sentences
+- flow_json: { first_screen: string, screens: [] }
+
+Language: ALL labels/text/options in English only.
+
+Each screen object:
+{
+  "id": "welcome",
+  "title": "Welcome",
+  "fields": [ ... ],
+  "next_screen": "details_or_null",
+  "conditions": []
+}
+
+Allowed field types ONLY:
+- large-heading {type, text}
+- small-heading {type, text}
+- caption {type, text}
+- text-display {type, text}
+- text {type, name, label, required}
+- email {type, name, label, required}
+- phone {type, name, label, required}
+- number {type, name, label, required}
+- paragraph {type, name, label, required}
+- date {type, name, label, required}
+- radio {type, name, label, options:[], required}
+- checkbox {type, name, label, options:[]}
+- dropdown {type, name, label, options:[], required}
+- opt-in {type, name, label, required}
+- footer {type, label}  (required on every screen)
+
+Rules:
+- 2 to 5 screens. Chain with next_screen; last screen next_screen = null.
+- first_screen must equal the first screen id.
+- Ask one clear purpose per screen. Include a footer button on each screen.
+- Do NOT create chatbot nodes or drip delay sequences.
+PROMPT;
     }
 
     /**
@@ -696,17 +807,6 @@ PROMPT;
         return $items !== [] ? $items : $defaults;
     }
 
-    private function simpleDraftSystemPrompt(string $label): string
-    {
-        return <<<PROMPT
-You help create {$label} drafts for a WhatsApp Business automation product.
-Return ONLY valid JSON with keys:
-- name: short English title (max 60 chars)
-- summary: 1-2 sentence plain-English outline of what the automation should do
-No markdown. No code fences.
-PROMPT;
-    }
-
     /**
      * @return list<array{id: int, name: string, code: string, category: string, preview: string, buttons: list<string>}>
      */
@@ -847,14 +947,27 @@ PROMPT;
     }
 
     /**
+     * @param  array<string, mixed>|null  $flowData
      * @return array{type: string, name: string, summary: string, edit_url: string, id: string}
      */
-    private function createDrip(string $name, string $summary): array
+    private function createDrip(string $name, string $summary, ?array $flowData, string $prompt): array
     {
         /** @var DripCampaign $campaign */
         $campaign = $this->dripCampaignService->create([
             'name' => $name,
         ]);
+
+        $templatesById = [];
+        foreach ($this->availableTemplates() as $template) {
+            $templatesById[(int) $template['id']] = $template;
+        }
+
+        $graph = $this->sanitizeDripFlow($flowData, $templatesById);
+        if ($graph === null || count($graph['nodes']) < 2) {
+            $graph = $this->promptAwareDripFlow($name, $summary !== '' ? $summary : $prompt);
+        }
+
+        $this->dripFlowService->saveFlowData($campaign, $graph);
 
         return [
             'type' => 'drip',
@@ -866,9 +979,10 @@ PROMPT;
     }
 
     /**
+     * @param  array<string, mixed>|null  $flowJson
      * @return array{type: string, name: string, summary: string, edit_url: string, id: string}
      */
-    private function createFlow(string $name, string $summary): array
+    private function createWhatsappFlow(string $name, string $summary, ?array $flowJson, string $prompt): array
     {
         /** @var WhatsappFlow $flow */
         $flow = $this->whatsappFlowService->create([
@@ -876,12 +990,399 @@ PROMPT;
             'categories' => ['OTHER'],
         ]);
 
+        $json = $this->sanitizeWhatsappFlowJson($flowJson);
+        if ($json === null || ($json['screens'] ?? []) === []) {
+            $json = $this->promptAwareWhatsappFlowJson($name, $summary !== '' ? $summary : $prompt);
+        }
+
+        $this->whatsappFlowService->saveFlowJson($flow, $json);
+
         return [
             'type' => 'flow',
             'name' => $flow->name,
             'summary' => $summary,
             'edit_url' => route('whatsapp-flows.edit', $flow),
             'id' => (string) ($flow->uuid ?? $flow->id),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $flowData
+     * @param  array<int, array<string, mixed>>  $templatesById
+     * @return array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>, viewport: array{x: int, y: int, zoom: float}}|null
+     */
+    private function sanitizeDripFlow(?array $flowData, array $templatesById): ?array
+    {
+        if ($flowData === null) {
+            return null;
+        }
+
+        $rawNodes = is_array($flowData['nodes'] ?? null) ? $flowData['nodes'] : [];
+        if ($rawNodes === []) {
+            return null;
+        }
+
+        $nodes = [];
+        $ids = [];
+        $index = 0;
+        foreach ($rawNodes as $rawNode) {
+            if (! is_array($rawNode) || $index >= 10) {
+                continue;
+            }
+
+            $type = $this->normalizeNodeType((string) ($rawNode['type'] ?? ''));
+            if ($type === 'interactiveMessage' || $type === 'waitForResponse' || $type === 'jumpToStep') {
+                // Drip is a sequence module — convert chatbot-y nodes into plain messages.
+                $type = 'welcomeMessage';
+            }
+            if ($type === 'typingIndicator') {
+                $type = 'delay';
+            }
+            if (! in_array($type, self::ALLOWED_DRIP_NODE_TYPES, true)) {
+                continue;
+            }
+
+            $id = trim((string) ($rawNode['id'] ?? ''));
+            if ($id === '' || isset($ids[$id])) {
+                $id = $type.'_'.($index + 1);
+            }
+
+            $data = is_array($rawNode['data'] ?? null) ? $rawNode['data'] : [];
+            if ($type === 'welcomeMessage') {
+                $data = [
+                    'label' => $this->clip((string) ($data['label'] ?? 'Message'), 60) ?: 'Message',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => $this->clip(
+                        (string) ($data['welcomeMessage'] ?? $data['text'] ?? $data['message'] ?? 'Hello!'),
+                        900
+                    ) ?: 'Hello!',
+                ];
+            } elseif ($type === 'delay') {
+                $seconds = (int) ($data['delay_seconds'] ?? $data['delaySeconds'] ?? 86400);
+                $seconds = max(60, min(604800, $seconds > 0 ? $seconds : 86400));
+                $data = [
+                    'label' => $this->clip((string) ($data['label'] ?? 'Wait'), 60) ?: 'Wait',
+                    'delay_seconds' => $seconds,
+                    'delaySeconds' => $seconds,
+                ];
+            } else {
+                $templateData = $this->sanitizeTemplateData($data, $templatesById);
+                if ($templateData === null) {
+                    continue;
+                }
+                $data = $templateData;
+            }
+
+            $position = is_array($rawNode['position'] ?? null) ? $rawNode['position'] : [];
+            $nodes[] = [
+                'id' => $id,
+                'type' => $type,
+                'position' => [
+                    'x' => is_numeric($position['x'] ?? null) ? (float) $position['x'] : (80 + ($index * 280.0)),
+                    'y' => is_numeric($position['y'] ?? null) ? (float) $position['y'] : 180.0,
+                ],
+                'data' => $data,
+            ];
+            $ids[$id] = true;
+            $index++;
+        }
+
+        if (count($nodes) < 2) {
+            return null;
+        }
+
+        $edges = [];
+        $rawEdges = is_array($flowData['edges'] ?? null) ? $flowData['edges'] : [];
+        foreach ($rawEdges as $i => $rawEdge) {
+            if (! is_array($rawEdge)) {
+                continue;
+            }
+            $source = trim((string) ($rawEdge['source'] ?? ''));
+            $target = trim((string) ($rawEdge['target'] ?? ''));
+            if ($source === '' || $target === '' || ! isset($ids[$source], $ids[$target]) || $source === $target) {
+                continue;
+            }
+            $edges[] = [
+                'id' => 'e'.($i + 1),
+                'source' => $source,
+                'target' => $target,
+                'sourceHandle' => 'default',
+                'targetHandle' => 'default',
+                'type' => 'default',
+            ];
+        }
+
+        if ($edges === []) {
+            for ($i = 0; $i < count($nodes) - 1; $i++) {
+                $edges[] = [
+                    'id' => 'e'.($i + 1),
+                    'source' => $nodes[$i]['id'],
+                    'target' => $nodes[$i + 1]['id'],
+                    'sourceHandle' => 'default',
+                    'targetHandle' => 'default',
+                    'type' => 'default',
+                ];
+            }
+        }
+
+        return [
+            'nodes' => array_values($nodes),
+            'edges' => array_values($edges),
+            'viewport' => ['x' => 20, 'y' => 20, 'zoom' => 0.85],
+        ];
+    }
+
+    /**
+     * @return array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>, viewport: array{x: int, y: int, zoom: float}}
+     */
+    private function promptAwareDripFlow(string $name, string $summary): array
+    {
+        $intro = $this->clip(
+            $summary !== '' ? $summary : ('Welcome to '.$name.'. Thanks for joining — helpful updates are on the way.'),
+            900
+        );
+        $followUp = 'Quick follow-up from '.$name.': if you need help, reply to this chat and our team will assist you.';
+        $closing = 'Thanks again for connecting with '.$name.'. We look forward to helping you.';
+
+        $nodes = [
+            [
+                'id' => 'msg_1',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 80, 'y' => 180],
+                'data' => [
+                    'label' => 'Day 0 message',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => $intro,
+                ],
+            ],
+            [
+                'id' => 'delay_1',
+                'type' => 'delay',
+                'position' => ['x' => 380, 'y' => 180],
+                'data' => ['label' => 'Wait 1 day', 'delay_seconds' => 86400, 'delaySeconds' => 86400],
+            ],
+            [
+                'id' => 'msg_2',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 680, 'y' => 180],
+                'data' => [
+                    'label' => 'Day 1 message',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => $followUp,
+                ],
+            ],
+            [
+                'id' => 'delay_2',
+                'type' => 'delay',
+                'position' => ['x' => 980, 'y' => 180],
+                'data' => ['label' => 'Wait 2 days', 'delay_seconds' => 172800, 'delaySeconds' => 172800],
+            ],
+            [
+                'id' => 'msg_3',
+                'type' => 'welcomeMessage',
+                'position' => ['x' => 1280, 'y' => 180],
+                'data' => [
+                    'label' => 'Day 3 message',
+                    'messageType' => 'text',
+                    'triggerKeyword' => '',
+                    'welcomeMessage' => $closing,
+                ],
+            ],
+        ];
+
+        return [
+            'nodes' => $nodes,
+            'edges' => [
+                ['id' => 'e1', 'source' => 'msg_1', 'target' => 'delay_1', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+                ['id' => 'e2', 'source' => 'delay_1', 'target' => 'msg_2', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+                ['id' => 'e3', 'source' => 'msg_2', 'target' => 'delay_2', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+                ['id' => 'e4', 'source' => 'delay_2', 'target' => 'msg_3', 'sourceHandle' => 'default', 'targetHandle' => 'default', 'type' => 'default'],
+            ],
+            'viewport' => ['x' => 20, 'y' => 20, 'zoom' => 0.8],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $flowJson
+     * @return array{first_screen: string, screens: list<array<string, mixed>>}|null
+     */
+    private function sanitizeWhatsappFlowJson(?array $flowJson): ?array
+    {
+        if ($flowJson === null) {
+            return null;
+        }
+
+        $screensIn = is_array($flowJson['screens'] ?? null) ? $flowJson['screens'] : [];
+        if ($screensIn === []) {
+            return null;
+        }
+
+        $allowedFields = [
+            'large-heading', 'small-heading', 'caption', 'text-display',
+            'text', 'email', 'phone', 'number', 'paragraph', 'date',
+            'radio', 'checkbox', 'dropdown', 'opt-in', 'footer',
+        ];
+
+        $screens = [];
+        $ids = [];
+        foreach ($screensIn as $index => $screen) {
+            if (! is_array($screen) || count($screens) >= 5) {
+                continue;
+            }
+
+            $id = preg_replace('/[^a-zA-Z_]/', '', (string) ($screen['id'] ?? '')) ?: ('screen'.($index === 0 ? '' : '_'.strtoupper(chr(65 + min(25, $index - 1)))));
+            if ($id === '' || isset($ids[$id])) {
+                $id = 'screen'.($index === 0 ? '' : chr(65 + min(25, $index)));
+            }
+
+            $fields = [];
+            $rawFields = is_array($screen['fields'] ?? null) ? $screen['fields'] : [];
+            $hasFooter = false;
+            foreach ($rawFields as $field) {
+                if (! is_array($field)) {
+                    continue;
+                }
+                $type = strtolower((string) ($field['type'] ?? ''));
+                if (! in_array($type, $allowedFields, true)) {
+                    continue;
+                }
+
+                if (in_array($type, ['large-heading', 'small-heading', 'caption', 'text-display'], true)) {
+                    $text = $this->clip((string) ($field['text'] ?? $field['label'] ?? ''), 200);
+                    if ($text === '') {
+                        continue;
+                    }
+                    $fields[] = ['type' => $type, 'text' => $text, 'label' => $text];
+
+                    continue;
+                }
+
+                if ($type === 'footer') {
+                    $fields[] = [
+                        'type' => 'footer',
+                        'label' => $this->clip((string) ($field['label'] ?? 'Continue'), 30) ?: 'Continue',
+                    ];
+                    $hasFooter = true;
+
+                    continue;
+                }
+
+                $name = preg_replace('/[^a-z0-9_]/', '', strtolower((string) ($field['name'] ?? ''))) ?: ('field_'.(count($fields) + 1));
+                $label = $this->clip((string) ($field['label'] ?? $name), 60) ?: $name;
+                $entry = [
+                    'type' => $type,
+                    'name' => $name,
+                    'label' => $label,
+                    'required' => (bool) ($field['required'] ?? false),
+                ];
+                if (in_array($type, ['radio', 'checkbox', 'dropdown'], true)) {
+                    $options = [];
+                    foreach (is_array($field['options'] ?? null) ? $field['options'] : [] as $option) {
+                        $optionText = $this->clip(is_string($option) ? $option : (string) ($option['label'] ?? $option['title'] ?? ''), 40);
+                        if ($optionText !== '') {
+                            $options[] = $optionText;
+                        }
+                    }
+                    if ($options === []) {
+                        $options = ['Option 1', 'Option 2'];
+                    }
+                    $entry['options'] = array_slice($options, 0, 8);
+                }
+                $fields[] = $entry;
+            }
+
+            if ($fields === []) {
+                $fields[] = ['type' => 'large-heading', 'text' => 'Tell us more', 'label' => 'Tell us more'];
+                $fields[] = ['type' => 'text', 'name' => 'details', 'label' => 'Your details', 'required' => true];
+            }
+            if (! $hasFooter) {
+                $fields[] = ['type' => 'footer', 'label' => $index === count($screensIn) - 1 ? 'Submit' : 'Continue'];
+            }
+
+            $screens[] = [
+                'id' => $id,
+                'title' => $this->clip((string) ($screen['title'] ?? 'Screen'), 40) ?: 'Screen',
+                'fields' => $fields,
+                'next_screen' => null,
+                'conditions' => [],
+            ];
+            $ids[$id] = true;
+        }
+
+        if ($screens === []) {
+            return null;
+        }
+
+        for ($i = 0; $i < count($screens) - 1; $i++) {
+            $screens[$i]['next_screen'] = $screens[$i + 1]['id'];
+        }
+        $screens[count($screens) - 1]['next_screen'] = null;
+
+        $first = trim((string) ($flowJson['first_screen'] ?? ''));
+        if ($first === '' || ! isset($ids[$first])) {
+            $first = $screens[0]['id'];
+        }
+
+        return [
+            'first_screen' => $first,
+            'screens' => $screens,
+        ];
+    }
+
+    /**
+     * @return array{first_screen: string, screens: list<array<string, mixed>>}
+     */
+    private function promptAwareWhatsappFlowJson(string $name, string $summary): array
+    {
+        $intro = $this->clip(
+            $summary !== '' ? $summary : ('Welcome to '.$name.'. Please share a few details so we can help you.'),
+            200
+        );
+
+        return [
+            'first_screen' => 'welcome',
+            'screens' => [
+                [
+                    'id' => 'welcome',
+                    'title' => 'Welcome',
+                    'fields' => [
+                        ['type' => 'large-heading', 'text' => $name, 'label' => $name],
+                        ['type' => 'text-display', 'text' => $intro, 'label' => $intro],
+                        ['type' => 'radio', 'name' => 'interest', 'label' => 'What are you looking for?', 'options' => ['Learn more', 'Get a quote', 'Talk to us'], 'required' => true],
+                        ['type' => 'footer', 'label' => 'Continue'],
+                    ],
+                    'next_screen' => 'details',
+                    'conditions' => [],
+                ],
+                [
+                    'id' => 'details',
+                    'title' => 'Your details',
+                    'fields' => [
+                        ['type' => 'small-heading', 'text' => 'Contact details', 'label' => 'Contact details'],
+                        ['type' => 'text', 'name' => 'full_name', 'label' => 'Full name', 'required' => true],
+                        ['type' => 'email', 'name' => 'email', 'label' => 'Email address', 'required' => true],
+                        ['type' => 'phone', 'name' => 'phone', 'label' => 'Phone number', 'required' => true],
+                        ['type' => 'footer', 'label' => 'Continue'],
+                    ],
+                    'next_screen' => 'confirm',
+                    'conditions' => [],
+                ],
+                [
+                    'id' => 'confirm',
+                    'title' => 'Confirm',
+                    'fields' => [
+                        ['type' => 'large-heading', 'text' => 'Thank you', 'label' => 'Thank you'],
+                        ['type' => 'text-display', 'text' => 'Please confirm and submit. Our team will get back to you shortly.', 'label' => 'Please confirm and submit. Our team will get back to you shortly.'],
+                        ['type' => 'opt-in', 'name' => 'consent', 'label' => 'I agree to be contacted about my request', 'required' => true],
+                        ['type' => 'footer', 'label' => 'Submit'],
+                    ],
+                    'next_screen' => null,
+                    'conditions' => [],
+                ],
+            ],
         ];
     }
 

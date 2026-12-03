@@ -5,10 +5,25 @@
 @php
   $allowed = \App\Domains\Automation\Support\AutomationAiCreateGate::allows();
   $type = in_array($type, ['chatbot', 'drip', 'flow'], true) ? $type : 'chatbot';
-  $label = match ($type) {
-      'drip' => 'drip campaign',
-      'flow' => 'WhatsApp flow',
-      default => 'chatbot',
+  $copy = match ($type) {
+      'drip' => [
+          'title' => 'Create drip campaign with AI',
+          'subtitle' => 'Describe your drip sequence in English. We will draft timed messages and open the designer.',
+          'placeholder' => 'Example: Welcome new subscribers, wait 1 day, send a product tip, wait 2 days, then send a soft offer to book a demo.',
+          'label' => 'drip campaign',
+      ],
+      'flow' => [
+          'title' => 'Create WhatsApp Flow with AI',
+          'subtitle' => 'Describe the form in English. We will draft screens and open the flow editor.',
+          'placeholder' => 'Example: Lead form for a coaching business. Ask interest, then collect name, email, and phone, then a thank-you confirmation screen.',
+          'label' => 'WhatsApp flow',
+      ],
+      default => [
+          'title' => 'Create chatbot with AI',
+          'subtitle' => 'Describe your chatbot in English. We will draft the conversation flow and open the editor.',
+          'placeholder' => 'Example: I run a dental clinic in Pune. Welcome new patients, show buttons for Appointment, Pricing, and Emergency, ask for name and preferred time, then confirm that a teammate will call back.',
+          'label' => 'chatbot',
+      ],
   };
 @endphp
 
@@ -38,7 +53,7 @@
             <h3 id="automation-ai-create-title" class="text-lg font-semibold text-text-primary" data-automation-ai-title>
               Create with AI
             </h3>
-            <p class="mt-1 text-sm text-text-muted">Describe your use case in detail. We will build a draft chatbot around it and open the editor.</p>
+            <p class="mt-1 text-sm text-text-muted" data-automation-ai-subtitle>Describe what you need in English.</p>
           </div>
           <button
             type="button"
@@ -50,13 +65,14 @@
 
         <div class="mt-4 flex flex-col gap-4">
           <div class="flex flex-col gap-1.5">
-            <label for="automation-ai-prompt" class="text-sm font-semibold text-text-body">Your prompt</label>
+            <label for="automation-ai-prompt" class="text-sm font-semibold text-text-body">Your prompt (English)</label>
             <textarea
               id="automation-ai-prompt"
               rows="6"
               maxlength="3500"
               class="w-full rounded-lg border border-divider bg-surface px-4 py-3 text-sm text-text-body outline-none focus:border-green-500"
-              placeholder="Example: I run a dental clinic in Pune. Welcome patients in Hindi-English, show buttons for Appointment, Pricing, and Emergency, ask name + preferred time, then confirm a teammate will call back."
+              placeholder="Describe what you want to create..."
+              data-automation-ai-placeholder
             ></textarea>
             <p id="automation-ai-wordcount" class="text-xs text-text-muted">0 / 400 words</p>
           </div>
@@ -105,12 +121,35 @@
         var loaderEl = document.getElementById('automation-ai-loader');
         var wordCountEl = document.getElementById('automation-ai-wordcount');
         var titleEl = modal ? modal.querySelector('[data-automation-ai-title]') : null;
+        var subtitleEl = modal ? modal.querySelector('[data-automation-ai-subtitle]') : null;
         var submitBtn = modal ? modal.querySelector('[data-automation-ai-submit]') : null;
         var cancelBtns = modal ? modal.querySelectorAll('[data-automation-ai-cancel]') : [];
         var activeType = 'chatbot';
         var submitting = false;
         var maxWords = 400;
         var endpoint = @json(route('automation.ai-create'));
+        var copyByType = {
+          chatbot: {
+            title: 'Create chatbot with AI',
+            subtitle: 'Describe your chatbot in English. We will draft the conversation flow and open the editor.',
+            placeholder: 'Example: I run a dental clinic in Pune. Welcome new patients, show buttons for Appointment, Pricing, and Emergency, ask for name and preferred time, then confirm that a teammate will call back.'
+          },
+          drip: {
+            title: 'Create drip campaign with AI',
+            subtitle: 'Describe your drip sequence in English. We will draft timed messages and open the designer.',
+            placeholder: 'Example: Welcome new subscribers, wait 1 day, send a product tip, wait 2 days, then send a soft offer to book a demo.'
+          },
+          flow: {
+            title: 'Create WhatsApp Flow with AI',
+            subtitle: 'Describe the form in English. We will draft screens and open the flow editor.',
+            placeholder: 'Example: Lead form for a coaching business. Ask interest, then collect name, email, and phone, then a thank-you confirmation screen.'
+          }
+        };
+
+        function csrfToken() {
+          var meta = document.querySelector('meta[name="csrf-token"]');
+          return meta ? meta.getAttribute('content') : '';
+        }
 
         function countWords(text) {
           var trimmed = (text || '').trim();
@@ -129,11 +168,6 @@
         if (promptEl) {
           promptEl.addEventListener('input', updateWordCount);
           updateWordCount();
-        }
-
-        function csrfToken() {
-          var meta = document.querySelector('meta[name="csrf-token"]');
-          return meta ? meta.getAttribute('content') : '';
         }
 
         function setError(message) {
@@ -193,13 +227,18 @@
 
         function openFor(type) {
           if (submitting) return;
-          activeType = type || 'chatbot';
-          var label = activeType === 'drip' ? 'drip campaign' : (activeType === 'flow' ? 'WhatsApp flow' : 'chatbot');
-          if (titleEl) titleEl.textContent = 'Create ' + label + ' with AI';
-          if (promptEl) promptEl.value = '';
+          activeType = (type === 'drip' || type === 'flow') ? type : 'chatbot';
+          var copy = copyByType[activeType] || copyByType.chatbot;
+          if (titleEl) titleEl.textContent = copy.title;
+          if (subtitleEl) subtitleEl.textContent = copy.subtitle;
+          if (promptEl) {
+            promptEl.value = '';
+            promptEl.setAttribute('placeholder', copy.placeholder);
+          }
           setError('');
           setStatus('');
           setLoading(false);
+          updateWordCount();
           openModal();
         }
 
@@ -254,6 +293,7 @@
               if (!result.ok) {
                 var msg = result.payload.message
                   || (result.payload.errors && result.payload.errors.prompt && result.payload.errors.prompt[0])
+                  || (result.payload.errors && result.payload.errors.type && result.payload.errors.type[0])
                   || 'Unable to create with AI.';
                 setLoading(false);
                 setError(msg);
