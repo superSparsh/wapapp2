@@ -131,13 +131,14 @@ final class NewLeadWebhookPayloadBuilder
      *
      * @return array{event: string, data: array<string, mixed>, timestamp: int}
      */
-    public function sample(?WhatsappLine $line = null): array
+    public function sample(?WhatsappLine $line = null, ?string $leadPhone = null): array
     {
         $line ??= WhatsappLine::query()->orderByDesc('is_default')->orderBy('id')->first();
+        $from = $this->normalizeOptionalPhone($leadPhone) ?? '919876543210';
 
         if ($line instanceof WhatsappLine) {
             return $this->build(
-                from: '919876543210',
+                from: $from,
                 to: (string) $line->phone,
                 name: 'Test User',
                 message: 'This is a test webhook payload',
@@ -147,14 +148,16 @@ final class NewLeadWebhookPayloadBuilder
             );
         }
 
+        $parsedFrom = $this->parsePhone($from);
+
         return [
             'event' => 'new_lead',
             'data' => [
                 'id' => 'test_'.now()->timestamp,
                 'name' => 'Test User',
-                'phone' => '9876543210',
-                'country_code' => '+91',
-                'phone_e164' => '919876543210',
+                'phone' => $parsedFrom['phone'] !== '' ? $parsedFrom['phone'] : '9876543210',
+                'country_code' => $parsedFrom['country_code'] ?? '+91',
+                'phone_e164' => $parsedFrom['phone_e164'] !== '' ? $parsedFrom['phone_e164'] : '919876543210',
                 'message' => 'This is a test webhook payload',
                 'created_at' => now()->toIso8601String(),
                 'original_timestamp' => now()->getTimestampMs(),
@@ -175,5 +178,12 @@ final class NewLeadWebhookPayloadBuilder
             ],
             'timestamp' => now()->timestamp,
         ];
+    }
+
+    private function normalizeOptionalPhone(?string $raw): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $raw) ?? '';
+
+        return $digits !== '' ? $digits : null;
     }
 }

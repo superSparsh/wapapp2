@@ -147,9 +147,16 @@ class WebhookSubscriptionController extends Controller
     /**
      * Send a test payload (AJAX).
      */
-    public function testDelivery(WebhookSubscription $webhookSubscription): JsonResponse
+    public function testDelivery(Request $request, WebhookSubscription $webhookSubscription): JsonResponse
     {
-        $delivery = $this->service->testDelivery($webhookSubscription);
+        $validated = $request->validate([
+            'lead_phone' => ['nullable', 'string', 'max:32'],
+        ]);
+
+        $delivery = $this->service->testDelivery(
+            $webhookSubscription,
+            isset($validated['lead_phone']) ? (string) $validated['lead_phone'] : null,
+        );
 
         return response()->json([
             'success' => $delivery->status === \App\Enums\WebhookDeliveryStatus::Sent,
@@ -170,9 +177,22 @@ class WebhookSubscriptionController extends Controller
     {
         $validated = $request->validate([
             'url' => ['required', 'url', 'max:2048'],
+            'whatsapp_line_id' => ['nullable', 'integer'],
+            'lead_phone' => ['nullable', 'string', 'max:32'],
         ]);
 
-        $result = $this->service->testUrl($validated['url']);
+        $lineId = $this->resolveLineIdForStore(
+            isset($validated['whatsapp_line_id']) ? (int) $validated['whatsapp_line_id'] : null,
+        );
+        $lineModel = $lineId !== null
+            ? $this->phoneLineService->findLine($lineId)
+            : $this->phoneLineService->defaultLine();
+
+        $result = $this->service->testUrl(
+            $validated['url'],
+            $lineModel,
+            isset($validated['lead_phone']) ? (string) $validated['lead_phone'] : null,
+        );
 
         return response()->json($result, ($result['success'] ?? false) ? 200 : 422);
     }

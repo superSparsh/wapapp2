@@ -243,7 +243,9 @@ class WebhookSubscriptionTest extends TestCase
 
         Http::fake(['*' => Http::response(['success' => true], 200)]);
 
-        $sub = WebhookSubscription::factory()->active()->create();
+        $sub = WebhookSubscription::factory()->active()->create([
+            'whatsapp_line_id' => $this->testLine->id,
+        ]);
 
         $response = $this->actingAsTenantUser()
             ->post(route('webhooks.test', $sub))
@@ -254,6 +256,68 @@ class WebhookSubscriptionTest extends TestCase
         $this->assertNotNull($delivery);
         $this->assertSame(WebhookDeliveryStatus::Sent, $delivery->status);
         $this->assertSame(200, $delivery->response_status);
+    }
+
+    public function test_test_delivery_uses_custom_lead_phone_and_subscription_business_line(): void
+    {
+        tenancy()->initialize($this->testTenant);
+
+        Http::fake(['*' => Http::response(['success' => true], 200)]);
+
+        $businessLine = \App\Models\WhatsappLine::factory()->create([
+            'phone' => '917618720475',
+            'display_name' => 'Lead Gen Line',
+            'is_default' => false,
+        ]);
+
+        $sub = WebhookSubscription::factory()->active()->create([
+            'whatsapp_line_id' => $businessLine->id,
+        ]);
+
+        $this->actingAsTenantUser()
+            ->postJson(route('webhooks.test', $sub), [
+                'lead_phone' => '1122334456',
+            ])
+            ->assertOk()
+            ->assertJson(['status' => 'sent']);
+
+        $delivery = WebhookDelivery::query()->first();
+        $this->assertNotNull($delivery);
+        $this->assertSame('1122334456', data_get($delivery->payload, 'data.phone'));
+        $this->assertSame('911122334456', data_get($delivery->payload, 'data.phone_e164'));
+        $this->assertSame('7618720475', data_get($delivery->payload, 'data.business_phone'));
+        $this->assertSame('917618720475', data_get($delivery->payload, 'data.to'));
+    }
+
+    public function test_test_url_uses_selected_line_and_custom_lead_phone(): void
+    {
+        tenancy()->initialize($this->testTenant);
+
+        Http::fake(['*' => Http::response(['success' => true], 200)]);
+
+        $businessLine = \App\Models\WhatsappLine::factory()->create([
+            'phone' => '917618720475',
+            'display_name' => 'Lead Gen Line',
+            'is_default' => false,
+        ]);
+
+        $this->actingAsTenantUser()
+            ->postJson(route('webhooks.test-url'), [
+                'url' => 'https://example.com/crm-hook',
+                'whatsapp_line_id' => $businessLine->id,
+                'lead_phone' => '1122334456',
+            ])
+            ->assertOk()
+            ->assertJson(['success' => true]);
+
+        Http::assertSent(function ($request) {
+            $data = $request->data();
+
+            return $request->url() === 'https://example.com/crm-hook'
+                && data_get($data, 'data.phone') === '1122334456'
+                && data_get($data, 'data.business_phone') === '7618720475'
+                && data_get($data, 'data.to') === '917618720475';
+        });
     }
 
     public function test_test_delivery_records_failure_on_error(): void

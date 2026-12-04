@@ -8,6 +8,7 @@ use App\Enums\WebhookDeliveryStatus;
 use App\Enums\WebhookSubscriptionStatus;
 use App\Models\WebhookDelivery;
 use App\Models\WebhookSubscription;
+use App\Models\WhatsappLine;
 use App\Support\ListingSort;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
@@ -107,9 +108,18 @@ class WebhookSubscriptionService
     /**
      * Send a test payload to the subscription URL and record the delivery.
      */
-    public function testDelivery(WebhookSubscription $subscription): WebhookDelivery
+    public function testDelivery(WebhookSubscription $subscription, ?string $leadPhone = null): WebhookDelivery
     {
-        return $this->deliveryService->dispatch($subscription, 'new_lead', $this->buildTestPayload());
+        $line = $subscription->whatsappLine
+            ?? ($subscription->whatsapp_line_id
+                ? WhatsappLine::query()->find($subscription->whatsapp_line_id)
+                : null);
+
+        return $this->deliveryService->dispatch(
+            $subscription,
+            'new_lead',
+            $this->buildTestPayload($line, $leadPhone),
+        );
     }
 
     /**
@@ -117,16 +127,20 @@ class WebhookSubscriptionService
      *
      * @return array{success: bool, message: string, status?: int}
      */
-    public function testUrl(string $url): array
+    public function testUrl(string $url, ?WhatsappLine $line = null, ?string $leadPhone = null): array
     {
-        return $this->deliveryService->probeUrl($url, 'new_lead', $this->buildTestPayload());
+        return $this->deliveryService->probeUrl(
+            $url,
+            'new_lead',
+            $this->buildTestPayload($line, $leadPhone),
+        );
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function buildTestPayload(): array
+    private function buildTestPayload(?WhatsappLine $line = null, ?string $leadPhone = null): array
     {
-        return $this->payloadBuilder->sample();
+        return $this->payloadBuilder->sample($line, $leadPhone);
     }
 }

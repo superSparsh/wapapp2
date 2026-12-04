@@ -229,6 +229,24 @@ TXT;
                 </p>
               </div>
 
+              {{-- Test lead number (used only by Test Webhook) --}}
+              <div class="flex flex-col gap-2">
+                <label for="test_lead_phone" class="text-sm font-semibold leading-[1.4] text-text-primary">
+                  Test lead number
+                </label>
+                <input
+                  id="test_lead_phone"
+                  name="test_lead_phone"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="e.g. 1122334456"
+                  class="w-full rounded-xl border border-solid border-border bg-elevated p-3.5 text-sm font-medium leading-[1.4] text-text-body placeholder:text-text-body/40 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+                >
+                <p class="text-sm font-medium leading-[1.4] text-text-muted">
+                  Optional. Used only when you click Test Webhook. Business/to number comes from the selected phone number above.
+                </p>
+              </div>
+
               {{-- Audience List --}}
               <div class="flex flex-col gap-2">
                 <label for="audience_list_id" class="text-sm font-semibold leading-[1.4] text-text-primary">
@@ -422,6 +440,8 @@ TXT;
                             type="button"
                             class="test-row-btn fd-btn-sm rounded bg-green-500 px-2 py-1 text-[11px] font-semibold text-primary-2"
                             data-url="{{ route('webhooks.test', $sub) }}"
+                            data-business-phone="{{ $line?->phone ?? '' }}"
+                            data-business-label="{{ $lineLabel }}"
                           >
                             Test
                           </button>
@@ -446,6 +466,34 @@ TXT;
         @endif
       </div>
     </section>
+  </div>
+
+  {{-- Test webhook modal (existing subscriptions) --}}
+  <div id="webhook-test-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="webhook-test-modal-title">
+    <div class="w-full max-w-md rounded-xl bg-elevated p-5 shadow-lg">
+      <h3 id="webhook-test-modal-title" class="text-lg font-bold text-text-primary">Send test lead</h3>
+      <p class="mt-1 text-sm text-text-muted">Set the lead number for this test. Business/to number comes from the webhook’s phone line.</p>
+      <div class="mt-4 flex flex-col gap-3">
+        <div class="flex flex-col gap-1">
+          <label class="text-sm font-semibold text-text-primary">Business / to number</label>
+          <p id="webhook-test-business-label" class="rounded-xl border border-border bg-muted-surface px-3.5 py-3 text-sm text-text-body">-</p>
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="webhook-test-lead-phone" class="text-sm font-semibold text-text-primary">Lead number</label>
+          <input
+            id="webhook-test-lead-phone"
+            type="text"
+            inputmode="numeric"
+            placeholder="e.g. 1122334456"
+            class="w-full rounded-xl border border-solid border-border bg-elevated p-3.5 text-sm font-medium text-text-body placeholder:text-text-body/40 focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500"
+          >
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" id="webhook-test-cancel" class="rounded px-4 py-2 text-sm font-semibold text-text-body hover:bg-muted-surface">Cancel</button>
+        <button type="button" id="webhook-test-confirm" class="fd-btn rounded bg-green-500 px-4 py-2 text-sm font-semibold text-primary-2">Send test</button>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -501,20 +549,49 @@ TXT;
       }
     });
 
-    // Per-row Test
-    document.addEventListener('click', function (e) {
-      var btn = e.target.closest('.test-row-btn');
-      if (!btn) return;
+    // Per-row Test (modal with custom lead number)
+    var testModal = document.getElementById('webhook-test-modal');
+    var testModalLeadInput = document.getElementById('webhook-test-lead-phone');
+    var testModalBusinessLabel = document.getElementById('webhook-test-business-label');
+    var testModalCancel = document.getElementById('webhook-test-cancel');
+    var testModalConfirm = document.getElementById('webhook-test-confirm');
+    var pendingTestBtn = null;
+
+    function closeWebhookTestModal() {
+      if (!testModal) return;
+      testModal.classList.add('hidden');
+      testModal.classList.remove('flex');
+      pendingTestBtn = null;
+    }
+
+    function openWebhookTestModal(btn) {
+      pendingTestBtn = btn;
+      if (testModalBusinessLabel) {
+        testModalBusinessLabel.textContent = btn.dataset.businessLabel || btn.dataset.businessPhone || '-';
+      }
+      if (testModalLeadInput) {
+        testModalLeadInput.value = '';
+        testModalLeadInput.focus();
+      }
+      if (testModal) {
+        testModal.classList.remove('hidden');
+        testModal.classList.add('flex');
+      }
+    }
+
+    function sendRowWebhookTest(btn, leadPhone) {
       var original = btn.textContent;
       btn.disabled = true;
       btn.textContent = 'Testing...';
       fetch(btn.dataset.url, {
         method: 'POST',
         headers: {
+          'Content-Type': 'application/json',
           'X-CSRF-TOKEN': '{{ csrf_token() }}',
           'Accept': 'application/json',
           'X-Requested-With': 'XMLHttpRequest'
-        }
+        },
+        body: JSON.stringify({ lead_phone: leadPhone || '' })
       })
         .then(function (r) { return r.json().then(function (data) { return { ok: r.ok, data: data }; }); })
         .then(function (result) {
@@ -533,7 +610,31 @@ TXT;
           btn.disabled = false;
           btn.textContent = original || 'Test';
         });
+    }
+
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest('.test-row-btn');
+      if (!btn) return;
+      openWebhookTestModal(btn);
     });
+
+    if (testModalCancel) {
+      testModalCancel.addEventListener('click', closeWebhookTestModal);
+    }
+    if (testModal) {
+      testModal.addEventListener('click', function (e) {
+        if (e.target === testModal) closeWebhookTestModal();
+      });
+    }
+    if (testModalConfirm) {
+      testModalConfirm.addEventListener('click', function () {
+        if (!pendingTestBtn) return;
+        var leadPhone = testModalLeadInput ? (testModalLeadInput.value || '').trim() : '';
+        var btn = pendingTestBtn;
+        closeWebhookTestModal();
+        sendRowWebhookTest(btn, leadPhone);
+      });
+    }
 
     // Status toggle in form
     var toggle = document.getElementById('status-toggle');
@@ -563,6 +664,8 @@ TXT;
     var testBtn = document.getElementById('test-url-btn');
     var urlInput = document.getElementById('url');
     var testResultEl = document.getElementById('test-url-result');
+    var lineSelect = document.getElementById('whatsapp_line_id');
+    var testLeadPhoneInput = document.getElementById('test_lead_phone');
 
     function syncTestBtnState() {
       if (!testBtn || !urlInput) return;
@@ -595,6 +698,14 @@ TXT;
           testResultEl.classList.add('hidden');
         }
 
+        var payload = {
+          url: url,
+          lead_phone: testLeadPhoneInput ? (testLeadPhoneInput.value || '').trim() : ''
+        };
+        if (lineSelect && lineSelect.value) {
+          payload.whatsapp_line_id = parseInt(lineSelect.value, 10);
+        }
+
         fetch('{{ route('webhooks.test-url') }}', {
           method: 'POST',
           headers: {
@@ -603,7 +714,7 @@ TXT;
             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content'),
             'X-Requested-With': 'XMLHttpRequest'
           },
-          body: JSON.stringify({ url: url })
+          body: JSON.stringify(payload)
         })
           .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
           .then(function (result) {
