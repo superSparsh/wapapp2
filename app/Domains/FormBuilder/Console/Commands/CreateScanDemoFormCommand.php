@@ -39,7 +39,7 @@ class CreateScanDemoFormCommand extends Command
         }
 
         $this->line('Open that URL, tap Scan, and capture/upload a business card.');
-        $this->line('Requires FORM_OCR_PYTHON_URL + tenant OpenAI key (AI Settings).');
+        $this->line('Requires FORM_OCR_PYTHON_URL + an active AI Settings key (OpenAI / Gemini / Tittu).');
 
         return self::SUCCESS;
     }

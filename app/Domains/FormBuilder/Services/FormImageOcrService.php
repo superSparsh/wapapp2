@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Domains\FormBuilder\Services;
 
-use App\Domains\AiBot\Services\Providers\OpenAiProvider;
+use App\Domains\AiBot\Services\AiProviderKeyService;
+use App\Domains\AiBot\Services\KnowledgeBaseProxyService;
 use App\Domains\FormBuilder\Support\FormFieldNormalizer;
+use App\Enums\AiProvider;
 use App\Models\AiSetting;
 use App\Models\SignupForm;
 use Illuminate\Http\UploadedFile;
@@ -14,12 +16,14 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Legacy Form Builder Scan parity: image → Python Tesseract OCR → OpenAI field map.
+ * Legacy Form Builder Scan parity: image → Python Tesseract OCR → AI field map.
+ * Uses the tenant's active AI provider key (OpenAI / Gemini / Tittu / Azure).
  */
 final class FormImageOcrService
 {
     public function __construct(
-        private readonly OpenAiProvider $openAi,
+        private readonly AiProviderKeyService $providerKeyService,
+        private readonly KnowledgeBaseProxyService $knowledgeBaseProxy,
     ) {}
 
     /**
@@ -35,11 +39,11 @@ final class FormImageOcrService
             ];
         }
 
-        $apiKey = trim((string) AiSetting::get('openai_api_key', ''));
-        if ($apiKey === '') {
+        $providerConfig = $this->resolveAiConfig();
+        if ($providerConfig === null || blank($providerConfig['api_key'] ?? null)) {
             return [
                 'success' => false,
-                'error' => 'OpenAI API key is not set. Add it under AI Settings, then try Scan again.',
+                'error' => 'No AI provider key is set. Add OpenAI, Gemini, or Tittu under AI Settings, then try Scan again.',
             ];
         }
 
@@ -73,7 +77,7 @@ final class FormImageOcrService
 
         $noDataAvailable = trim(preg_replace('/\s+/', '', $ocrText) ?? '') === '';
 
-        $mapped = $this->sendToOpenAi($apiKey, $ocrText, $fields);
+        $mapped = $this->mapFieldsWithAi($providerConfig, $ocrText, $fields);
         if (! ($mapped['success'] ?? false)) {
             return [
                 'success' => false,
@@ -87,6 +91,60 @@ final class FormImageOcrService
             'nodataavailable' => $noDataAvailable,
             'formFields' => $mapped['formFields'],
         ];
+    }
+
+    /**
+     * Active tenant AI key (OpenAI / Gemini / Tittu / Azure), with legacy openai_api_key fallback.
+     *
+     * @return array{provider: string, api_key: string, chat_model: string}|null
+     */
+    private function resolveAiConfig(): ?array
+    {
+        $cfg = $this->knowledgeBaseProxy->resolveProviderConfig(null);
+        $apiKey = trim((string) ($cfg['api_key'] ?? ''));
+
+        if ($apiKey !== '') {
+            return [
+                'provider' => (string) ($cfg['provider'] ?? AiProvider::OpenAI->value),
+                'api_key' => $apiKey,
+                'chat_model' => $this->resolveChatModel(
+                    (string) ($cfg['provider'] ?? AiProvider::OpenAI->value),
+                    (string) ($cfg['chat_model'] ?? '')
+                ),
+            ];
+        }
+
+        // Legacy tenants that only stored openai_api_key in AiSetting.
+        $legacyKey = trim((string) AiSetting::get('openai_api_key', ''));
+        if ($legacyKey === '') {
+            return null;
+        }
+
+        return [
+            'provider' => AiProvider::OpenAI->value,
+            'api_key' => $legacyKey,
+            'chat_model' => $this->resolveChatModel(AiProvider::OpenAI->value, ''),
+        ];
+    }
+
+    private function resolveChatModel(string $provider, string $fromKey): string
+    {
+        $override = trim((string) config('form-builder.ocr.chat_model', ''));
+        if ($override !== '') {
+            return $override;
+        }
+
+        $fromKey = trim($fromKey);
+        if ($fromKey !== '' && strtolower($fromKey) !== 'auto') {
+            return $fromKey;
+        }
+
+        return match (strtolower($provider)) {
+            AiProvider::Gemini->value => 'gemini-1.5-flash',
+            AiProvider::Tittu->value => 'auto',
+            AiProvider::Azure->value => 'gpt-4o-mini',
+            default => 'gpt-4o-mini',
+        };
     }
 
     private function assertValidImage(UploadedFile $image): void
@@ -216,12 +274,15 @@ final class FormImageOcrService
     }
 
     /**
+     * @param  array{provider: string, api_key: string, chat_model: string}  $providerConfig
      * @param  list<array{name: string, label: string, type: string, value: string}>  $formFields
      * @return array{success: bool, formFields?: list<array{name: string, label: string, type: string, value: string}>, error?: string}
      */
-    private function sendToOpenAi(string $apiKey, string $ocrText, array $formFields): array
+    private function mapFieldsWithAi(array $providerConfig, string $ocrText, array $formFields): array
     {
-        $model = (string) config('form-builder.ocr.openai_model', 'gpt-4o-mini');
+        $providerName = strtolower(trim($providerConfig['provider']));
+        $providerEnum = AiProvider::tryFrom($providerName) ?? AiProvider::OpenAI;
+        $driver = $this->providerKeyService->resolveProvider($providerEnum);
 
         $system = 'You are a helpful assistant that maps extracted data to form fields. '
             .'Your task is to process the provided OCR data and fill the corresponding form fields with the appropriate values. '
@@ -232,14 +293,14 @@ final class FormImageOcrService
             .' Form fields: '.json_encode($formFields, JSON_UNESCAPED_UNICODE);
 
         try {
-            $result = $this->openAi->chat(
+            $result = $driver->chat(
                 [
                     ['role' => 'system', 'content' => $system],
                     ['role' => 'user', 'content' => $user],
                 ],
                 [
-                    'api_key' => $apiKey,
-                    'model' => $model,
+                    'api_key' => $providerConfig['api_key'],
+                    'model' => $providerConfig['chat_model'],
                     'temperature' => 0.1,
                     'max_tokens' => 1024,
                 ]
@@ -261,13 +322,14 @@ final class FormImageOcrService
                 'formFields' => $formFields,
             ];
         } catch (\Throwable $e) {
-            Log::warning('Form OCR OpenAI mapping failed', [
+            Log::warning('Form OCR AI mapping failed', [
+                'provider' => $providerEnum->value,
                 'error' => $e->getMessage(),
             ]);
 
             return [
                 'success' => false,
-                'error' => 'Failed to communicate with OpenAI API: '.$e->getMessage(),
+                'error' => 'Failed to communicate with '.$providerEnum->label().': '.$e->getMessage(),
             ];
         }
     }

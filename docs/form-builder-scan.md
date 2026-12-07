@@ -4,7 +4,7 @@ Public forms include a **Scan** button (legacy parity):
 
 1. Capture/upload a business card image  
 2. Laravel posts to Python OCR (`FORM_OCR_PYTHON_URL` → `/process-ocr-updated/`)  
-3. OCR text is mapped to form fields with the tenant OpenAI key (`AiSetting: openai_api_key`)  
+3. OCR text is mapped to form fields with the tenant’s **active AI provider** (OpenAI, Gemini, or Tittu)  
 4. Fields auto-fill; user submits as usual  
 
 ## Configure
@@ -16,7 +16,7 @@ FORM_OCR_TIMEOUT=15
 
 Run the OCR service: see [`services/form-ocr/README.md`](../services/form-ocr/README.md).
 
-Set the tenant OpenAI key under **AI Settings**.
+Add an active key under **AI Settings** for whichever provider you use (OpenAI / Gemini / Tittu). Scan uses that same key — no separate OpenAI-only requirement.
 
 ## Example / demo link
 
@@ -33,3 +33,5 @@ That prints a URL like:
 ```
 
 Open it → **Scan** → capture/upload a card → fields fill → **Submit**.
+
+Requires `FORM_OCR_PYTHON_URL` + an active AI Settings key (OpenAI / Gemini / Tittu).

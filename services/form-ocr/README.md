@@ -39,7 +39,7 @@ FORM_OCR_PYTHON_URL=http://127.0.0.1:5000/process-ocr-updated/
 
 Point `FORM_OCR_PYTHON_URL` at this service (or the existing legacy host that still exposes `/process-ocr-updated/`).
 
-Also ensure each tenant has an OpenAI key under **AI Settings** (`openai_api_key`).
+Also ensure each tenant has an active AI Settings key (OpenAI, Gemini, or Tittu).
 
 ## Health
 

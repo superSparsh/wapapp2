@@ -28,7 +28,9 @@ return [
         'timeout' => (int) env('FORM_OCR_TIMEOUT', 15),
         'connect_timeout' => (int) env('FORM_OCR_CONNECT_TIMEOUT', 5),
         'max_kb' => (int) env('FORM_OCR_MAX_KB', 20480),
-        'openai_model' => (string) env('FORM_OCR_OPENAI_MODEL', 'gpt-4o-mini'),
+        // Optional override. Empty = use the active AI provider key's chat_model
+        // (with provider defaults: OpenAI gpt-4o-mini, Gemini gemini-1.5-flash, Tittu auto).
+        'chat_model' => (string) env('FORM_OCR_CHAT_MODEL', env('FORM_OCR_OPENAI_MODEL', '')),
     ],
 
     // Supported field types (order matters for UI rendering)
