@@ -171,7 +171,20 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontReport([
             \Illuminate\Broadcasting\BroadcastException::class,
+            \Stancl\Tenancy\Contracts\TenantCouldNotBeIdentifiedException::class,
         ]);
+
+        // Path/domain tenant miss should be a clean 404, not a generic 500.
+        $exceptions->renderable(function (
+            \Stancl\Tenancy\Contracts\TenantCouldNotBeIdentifiedException $e,
+            Request $request,
+        ) {
+            if ($request->expectsJson() || $request->ajax()) {
+                return response()->json(['message' => 'Not Found.'], 404);
+            }
+
+            return response()->view('errors.404', [], 404);
+        });
 
         // Media streams / client aborts often trip Symfony's late header() call after
         // the body already started. Harmless for the client, but floods error logs.
