@@ -27,6 +27,7 @@ use App\Domains\Billing\Console\Commands\SyncRazorpaySubscriptionsCommand;
 use App\Domains\Campaigns\Console\Commands\ProcessDueCampaignsCommand;
 use App\Domains\Campaigns\Console\Commands\SyncCampaignDeliveryFromMessagesCommand;
 use App\Domains\Drip\Console\Commands\ProcessDripAutomationsCommand;
+use App\Domains\FormBuilder\Console\Commands\CreateScanDemoFormCommand;
 use App\Domains\Inbox\Console\Commands\BackfillInboundMediaCommand;
 use App\Domains\Inbox\Console\Commands\BackfillInboundReactionsCommand;
 use App\Domains\LegacyMigration\Console\ImportLegacyCountryPricingCommand;
@@ -207,6 +208,7 @@ return Application::configure(basePath: dirname(__DIR__))
         SyncCampaignDeliveryFromMessagesCommand::class,
         \App\Domains\Infrastructure\Oci\Console\Commands\DestroyOciCampaignWorkersCommand::class,
         ProcessDripAutomationsCommand::class,
+        CreateScanDemoFormCommand::class,
         ProcessAutomationEventsCommand::class,
         CheckWalletAutoRechargeCommand::class,
         SyncRazorpaySubscriptionsCommand::class,

@@ -22,6 +22,15 @@ return [
     // Public form slug length
     'slug_length' => (int) env('FORM_BUILDER_SLUG_LENGTH', 20),
 
+    // Public form Scan (legacy parity: Python Tesseract OCR → OpenAI field map)
+    'ocr' => [
+        'python_url' => (string) env('FORM_OCR_PYTHON_URL', ''),
+        'timeout' => (int) env('FORM_OCR_TIMEOUT', 15),
+        'connect_timeout' => (int) env('FORM_OCR_CONNECT_TIMEOUT', 5),
+        'max_kb' => (int) env('FORM_OCR_MAX_KB', 20480),
+        'openai_model' => (string) env('FORM_OCR_OPENAI_MODEL', 'gpt-4o-mini'),
+    ],
+
     // Supported field types (order matters for UI rendering)
     'field_types' => [
         'logo' => [

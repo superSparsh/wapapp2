@@ -6,6 +6,7 @@ namespace App\Domains\FormBuilder\Http\Controllers;
 
 use App\Domains\FormBuilder\Http\Requests\FormSubmissionRequest;
 use App\Domains\FormBuilder\Services\FormBuilderService;
+use App\Domains\FormBuilder\Services\FormImageOcrService;
 use App\Domains\FormBuilder\Services\FormSubmissionService;
 use App\Domains\FormBuilder\Support\FormFieldNormalizer;
 use App\Http\Controllers\Controller;
@@ -14,6 +15,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -22,6 +24,7 @@ class PublicFormController extends Controller
     public function __construct(
         private readonly FormSubmissionService $submissionService,
         private readonly FormBuilderService $formBuilderService,
+        private readonly FormImageOcrService $imageOcrService,
     ) {}
 
     public function showLogo(string $path): StreamedResponse
@@ -76,6 +79,32 @@ class PublicFormController extends Controller
         }
 
         return redirect()->back()->with('status', 'Form submitted successfully.');
+    }
+
+    /**
+     * Legacy Form Builder Scan: camera/upload image → OCR → auto-fill fields.
+     */
+    public function ocr(Request $request, string $slug): JsonResponse
+    {
+        $form = SignupForm::query()
+            ->where('slug', $slug)
+            ->where('status', 'active')
+            ->firstOrFail();
+
+        $image = $request->file('image');
+        if (! $image) {
+            throw ValidationException::withMessages([
+                'image' => ['An image is required for Scan.'],
+            ]);
+        }
+
+        $result = $this->imageOcrService->process($form, $image);
+
+        if (! ($result['success'] ?? false)) {
+            return response()->json($result, 400);
+        }
+
+        return response()->json($result);
     }
 
     /**

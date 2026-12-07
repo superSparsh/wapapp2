@@ -150,6 +150,7 @@ Route::middleware([InitializeTenancyByPath::class])
             ->name('logo');
         Route::get('/{slug}', [PublicFormController::class, 'show'])->name('show');
         Route::post('/{slug}/submit', [PublicFormController::class, 'submit'])->name('submit');
+        Route::post('/{slug}/ocr', [PublicFormController::class, 'ocr'])->name('ocr');
         Route::get('/{slug}/embed.js', [PublicFormController::class, 'embedJs'])->name('embed');
     });
 
