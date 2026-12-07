@@ -21,6 +21,7 @@ class LoginService
 {
     public function __construct(
         private readonly TenantResolver $tenantResolver,
+        private readonly TenantAccessGuard $tenantAccessGuard,
     ) {}
 
     public function attempt(string $email, string $password, bool $remember = false): LoginResult
@@ -42,6 +43,8 @@ class LoginService
         if (! $this->isActive($user)) {
             throw AccountInactiveException::make();
         }
+
+        $this->tenantAccessGuard->assertAccessible();
 
         Auth::guard($guard)->login($user, $remember);
 

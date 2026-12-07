@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Domains\MobileApi\Http\Middleware;
 
+use App\Domains\Auth\Exceptions\AccountInactiveException;
+use App\Domains\Auth\Services\TenantAccessGuard;
 use App\Domains\MobileApi\Services\JwtTokenService;
 use App\Models\TeamMember;
 use App\Models\Tenant;
@@ -19,6 +21,7 @@ final class AuthenticateJwt
 {
     public function __construct(
         private readonly JwtTokenService $jwt,
+        private readonly TenantAccessGuard $tenantAccessGuard,
     ) {}
 
     public function handle(Request $request, Closure $next): Response
@@ -101,6 +104,15 @@ final class AuthenticateJwt
             return response()->json([
                 'success' => false,
                 'message' => 'Account is not activated',
+            ], 403);
+        }
+
+        try {
+            $this->tenantAccessGuard->assertAccessible($tenant);
+        } catch (AccountInactiveException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
             ], 403);
         }
 

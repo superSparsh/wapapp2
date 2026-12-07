@@ -12,4 +12,14 @@ class AccountInactiveException extends RuntimeException
     {
         return new self('Your account is inactive. Please contact support.');
     }
+
+    public static function suspended(): self
+    {
+        return new self('Your account has been suspended. Please contact support.');
+    }
+
+    public static function expired(): self
+    {
+        return new self('Your account has expired. Please renew your plan or contact support.');
+    }
 }

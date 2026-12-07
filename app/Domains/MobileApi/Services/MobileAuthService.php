@@ -10,6 +10,7 @@ use App\Domains\Auth\Exceptions\InvalidOtpException;
 use App\Domains\Auth\Exceptions\OtpExpiredException;
 use App\Domains\Auth\Exceptions\PhoneNotRegisteredException;
 use App\Domains\Auth\Services\LoginOtpService;
+use App\Domains\Auth\Services\TenantAccessGuard;
 use App\Domains\Auth\Services\TenantResolver;
 use App\Domains\Tenancy\Services\TenantDatabaseNamingService;
 use App\Domains\Tenancy\Services\TenantSlugService;
@@ -32,6 +33,7 @@ final class MobileAuthService
 {
     public function __construct(
         private readonly TenantResolver $tenantResolver,
+        private readonly TenantAccessGuard $tenantAccessGuard,
         private readonly LoginOtpService $loginOtpService,
         private readonly JwtTokenService $jwt,
         private readonly TenantSlugService $tenantSlugService,
@@ -46,6 +48,7 @@ final class MobileAuthService
         $access = $this->tenantResolver->initializeForEmail($email);
         $user = $this->resolveAuthenticatable($access, $email, $password);
         $this->assertActive($user);
+        $this->tenantAccessGuard->assertAccessible();
 
         $user->forceFill(['last_login_at' => now()])->save();
 
@@ -206,6 +209,7 @@ final class MobileAuthService
         }
 
         $this->assertActive($user);
+        $this->tenantAccessGuard->assertAccessible($tenant);
 
         return [
             'user' => $user,
