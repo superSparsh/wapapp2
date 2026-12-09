@@ -6,6 +6,7 @@ namespace App\Domains\Alerts\Console\Commands;
 
 use App\Domains\Alerts\Services\AlertDispatcher;
 use App\Domains\Billing\Services\SubscriptionService;
+use App\Enums\UserRole;
 use App\Models\Plan;
 use App\Models\Tenant;
 use App\Models\User;
@@ -65,7 +66,11 @@ class SendPlanExpirationAlertsCommand extends Command
                     ) ?? $plan;
                 }
 
-                $user = User::query()->orderBy('id')->first();
+                $user = User::query()
+                    ->where('role', UserRole::Owner)
+                    ->orderBy('id')
+                    ->first()
+                    ?? User::query()->orderBy('id')->first();
                 $subscription = $summary['subscription'] ?? $dispatcher->ensureActiveSubscriptionForPlanAlerts();
 
                 $didSend = $dispatcher->planExpiration($subscription, $daysLeft, $plan, $user, $endsAt);

@@ -100,4 +100,46 @@ class OperationalAlertServiceTest extends TestCase
 
         Notification::assertSentOnDemand(\App\Domains\Alerts\Notifications\OperationalAlertMailNotification::class);
     }
+
+    public function test_phone_quality_changed_sends_customer_and_admin_mails(): void
+    {
+        Notification::fake();
+
+        AccountPreference::current()->update(['alerts_enabled' => false]);
+        $this->testUser->forceFill([
+            'email' => 'owner-quality@example.com',
+            'role' => \App\Enums\UserRole::Owner,
+        ])->save();
+
+        config([
+            'operational-alerts.enabled' => true,
+            'operational-alerts.admin_emails' => ['admin-quality@example.com'],
+        ]);
+
+        $line = \App\Models\WhatsappLine::query()->firstOrFail();
+        $line->forceFill([
+            'quality_rating' => 'YELLOW',
+            'messaging_limit_tier' => 'TIER_1K',
+        ])->save();
+
+        app(AlertDispatcher::class)->phoneQualityChanged($line, 'GREEN', 'TIER_1K');
+
+        $byEmail = [];
+        Notification::assertSentOnDemand(
+            \App\Domains\Alerts\Notifications\OperationalAlertMailNotification::class,
+            function ($notification, $channels, $notifiable) use (&$byEmail): bool {
+                $email = is_object($notifiable) && method_exists($notifiable, 'routeNotificationFor')
+                    ? $notifiable->routeNotificationFor('mail')
+                    : null;
+                if (is_string($email) && $email !== '') {
+                    $byEmail[$email] = $notification->view ?? null;
+                }
+
+                return true;
+            }
+        );
+
+        $this->assertSame('emails.alerts.phone-quality-changed', $byEmail['owner-quality@example.com'] ?? null);
+        $this->assertSame('emails.alerts.phone-quality-changed-admin', $byEmail['admin-quality@example.com'] ?? null);
+    }
 }

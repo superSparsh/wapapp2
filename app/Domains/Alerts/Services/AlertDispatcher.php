@@ -9,7 +9,7 @@ use App\Domains\Templates\Enums\TemplateStatus;
 use App\Domains\Templates\Support\CamsTemplateIdentity;
 use App\Enums\OperationalAlertType;
 use App\Enums\SubscriptionStatus;
-use App\Models\NotificationContact;
+use App\Enums\UserRole;
 use App\Models\Subscription;
 use App\Models\Template;
 use App\Models\Tenant;
@@ -107,33 +107,26 @@ class AlertDispatcher
             ? 'Your plan expires today'
             : "Your plan expires in {$daysLeft} day(s)";
 
-        // Billing-critical: send mail synchronously so a stuck queue cannot drop these.
-        $this->alerts->notifyTenantContacts(
-            type: OperationalAlertType::PlanExpiration,
-            emailSubject: $emailSubject,
-            emailView: 'emails.plan-expiration',
-            emailData: $emailData,
-            whatsappTemplate: $template,
-            whatsappParams: $whatsappParams,
-            owner: $user,
-            sync: true,
-        );
+        // NOT Business Alerts — always owner + admin (legacy billing mail parity).
+        // Sync so a stuck queue cannot drop these.
+        if (filled($user?->email)) {
+            $this->alerts->notifyEmails(
+                [(string) $user->email],
+                OperationalAlertType::PlanExpiration,
+                $emailSubject,
+                'emails.plan-expiration',
+                $emailData,
+                sync: true,
+            );
+        } else {
+            Log::info('Plan expiration customer mail skipped: no owner email', [
+                'tenant_id' => $tenantId,
+                'days_left' => $daysLeft,
+            ]);
+        }
 
-        // Billing-critical fallback (legacy always emailed/WhatsApp'd the owner).
-        if (! $this->alerts->alertsEnabled() || ! $this->tenantHasPlanExpirationContacts($user)) {
-            if (filled($user?->email)) {
-                $this->alerts->notifyEmails(
-                    [(string) $user->email],
-                    OperationalAlertType::PlanExpiration,
-                    $emailSubject,
-                    'emails.plan-expiration',
-                    $emailData,
-                    sync: true,
-                );
-            }
-            if (filled($user?->phone) && $template !== '') {
-                $this->alerts->notifyWhatsAppNumbers([(string) $user->phone], $template, $whatsappParams);
-            }
+        if (filled($user?->phone) && $template !== '') {
+            $this->alerts->notifyWhatsAppNumbers([(string) $user->phone], $template, $whatsappParams);
         }
 
         $adminSubject = $daysLeft === 0
@@ -144,11 +137,12 @@ class AlertDispatcher
             OperationalAlertType::PlanExpiration,
             $adminSubject,
             'emails.plan-expiration-admin',
-            $emailData,
+            array_merge($emailData, [
+                'tenant_id' => $tenantId,
+            ]),
             sync: true,
         );
 
-        // Admin WhatsApp (WHATSAPP_TO_NUMBERS_PLAN_EXPIRATION) — was configured but never sent.
         $adminWa = (array) config('operational-alerts.admin_whatsapp_numbers', []);
         if ($adminWa !== [] && $template !== '') {
             $this->alerts->notifyWhatsAppNumbers($adminWa, $template, $whatsappParams);
@@ -179,13 +173,6 @@ class AlertDispatcher
         }
 
         return true;
-    }
-
-    private function tenantHasPlanExpirationContacts(?User $owner): bool
-    {
-        return NotificationContact::query()
-            ->when($owner !== null, fn ($q) => $q->where('user_id', $owner->id))
-            ->exists();
     }
 
     public function inboxNewMessage(string $fromPhone, string $preview, ?string $contactName = null): void
@@ -299,27 +286,49 @@ class AlertDispatcher
         );
     }
 
+    /**
+     * Phone quality / tier change mails — NOT Business Alerts.
+     * Legacy: customer mail to owner + separate admin mail, on every quality/tier change.
+     */
     public function phoneQualityChanged(WhatsappLine $line, ?string $oldQuality, ?string $oldTier): void
     {
-        $this->alerts->notifyTenantContacts(
-            type: OperationalAlertType::PhoneQualityChanged,
-            emailSubject: 'WhatsApp Business Account Status Update',
-            emailView: 'emails.alerts.phone-quality-changed',
-            emailData: [
+        $owner = User::query()
+            ->where('role', UserRole::Owner)
+            ->orderBy('id')
+            ->first();
+
+        $emailData = [
+            'phone' => $line->phone,
+            'display_name' => $line->display_name,
+            'user_name' => trim((string) ($owner?->name ?? '')),
+            'customer_email' => filled($owner?->email) ? (string) $owner->email : null,
+            'company_name' => tenant('company_name') ?? tenant('name'),
+            'old_quality' => $oldQuality,
+            'new_quality' => $line->quality_rating,
+            'old_tier' => $oldTier,
+            'new_tier' => $line->messaging_limit_tier,
+        ];
+
+        if (filled($owner?->email)) {
+            $this->alerts->notifyEmails(
+                [(string) $owner->email],
+                OperationalAlertType::PhoneQualityChanged,
+                'WhatsApp Business Account Status Update',
+                'emails.alerts.phone-quality-changed',
+                $emailData,
+            );
+        } else {
+            Log::info('Phone quality customer mail skipped: no owner email', [
+                'line_id' => $line->id,
                 'phone' => $line->phone,
-                'display_name' => $line->display_name,
-                'user_name' => '',
-                'old_quality' => $oldQuality,
-                'new_quality' => $line->quality_rating,
-                'old_tier' => $oldTier,
-                'new_tier' => $line->messaging_limit_tier,
-            ],
-            whatsappTemplate: (string) config('operational-alerts.phone_quality.whatsapp_template'),
-            whatsappParams: [
-                'phone' => (string) $line->phone,
-                'quality' => (string) ($line->quality_rating ?? 'N/A'),
-                'tier' => (string) ($line->messaging_limit_tier ?? 'N/A'),
-            ],
+            ]);
+        }
+
+        $this->platform->notifyAdmins(
+            OperationalAlertType::PhoneQualityChanged,
+            'WhatsApp quality change - '.($emailData['company_name'] ?? $line->phone),
+            'emails.alerts.phone-quality-changed-admin',
+            $emailData,
         );
     }
 

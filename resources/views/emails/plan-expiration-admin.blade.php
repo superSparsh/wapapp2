@@ -12,7 +12,16 @@
         <li><strong>Company:</strong> {{ $company_name ?? '-' }}</li>
         <li><strong>Tenant:</strong> {{ $tenant_id ?? '-' }}</li>
         <li><strong>Plan:</strong> {{ $plan_details->name ?? '-' }}</li>
-        <li><strong>Expires:</strong> {{ \Illuminate\Support\Carbon::parse($subscription->ends_at)->format('F j, Y') }}</li>
+        <li><strong>Expires:</strong>
+            @if (! empty($ends_at))
+                {{ $ends_at }}
+            @elseif (! empty($subscription?->ends_at))
+                {{ \Illuminate\Support\Carbon::parse($subscription->ends_at)->format('F j, Y') }}
+            @else
+                N/A
+            @endif
+        </li>
+        <li><strong>Days left:</strong> {{ $days_left ?? 'N/A' }}</li>
     </ul>
 </body>
 </html>

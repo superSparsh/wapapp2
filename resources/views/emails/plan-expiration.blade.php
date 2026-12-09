@@ -14,7 +14,13 @@
 
     <p>
         We wanted to notify you that your recurring plan is expiring on
-        {{ \Illuminate\Support\Carbon::parse($subscription->ends_at)->format('F j, Y') }}.
+        @if (! empty($ends_at))
+            {{ $ends_at }}.
+        @elseif (! empty($subscription?->ends_at))
+            {{ \Illuminate\Support\Carbon::parse($subscription->ends_at)->format('F j, Y') }}.
+        @else
+            soon.
+        @endif
     </p>
 
     <p>Plan Details:</p>

@@ -45,6 +45,7 @@ class WhatsAppHealthAlertService
             ->first();
 
         $beforeQuality = $previousQuality ?? $previous?->quality_rating;
+        $beforeTier = $previous?->messaging_limit_tier;
 
         WaHealthSnapshot::query()->updateOrCreate(
             [
@@ -62,7 +63,7 @@ class WhatsAppHealthAlertService
             ]
         );
 
-        $this->maybeAlertQualityChange($tenantId, $line, $beforeQuality, $quality);
+        $this->maybeAlertQualityChange($tenantId, $line, $beforeQuality, $quality, $beforeTier);
         $this->maybeAlertLimitPressure($tenantId, $line, $tierLimit, $usage24h);
     }
 
@@ -151,8 +152,13 @@ class WhatsAppHealthAlertService
         $this->maybeDispatchCriticalWebhook($alert, $existing === null);
     }
 
-    private function maybeAlertQualityChange(string $tenantId, WhatsappLine $line, ?string $before, ?string $after): void
-    {
+    private function maybeAlertQualityChange(
+        string $tenantId,
+        WhatsappLine $line,
+        ?string $before,
+        ?string $after,
+        ?string $beforeTier = null,
+    ): void {
         $b = strtoupper(trim((string) $before));
         $a = strtoupper(trim((string) $after));
         if ($a === '' || $b === $a) {
@@ -169,11 +175,6 @@ class WhatsAppHealthAlertService
                 'body' => ($line->display_name ?: $line->phone).' dropped to RED.',
                 'dedupe_key' => 'quality_red:'.$tenantId.':'.$line->id.':'.now()->toDateString(),
             ]);
-
-            try {
-                app(AlertDispatcher::class)->phoneQualityChanged($line, $before, (string) $line->messaging_limit_tier);
-            } catch (\Throwable) {
-            }
         } elseif ($a === 'YELLOW') {
             $this->upsertAlert([
                 'tenant_id' => $tenantId,
@@ -184,11 +185,18 @@ class WhatsAppHealthAlertService
                 'body' => ($line->display_name ?: $line->phone).' is YELLOW.',
                 'dedupe_key' => 'quality_yellow:'.$tenantId.':'.$line->id.':'.now()->toDateString(),
             ]);
+        }
 
-            try {
-                app(AlertDispatcher::class)->phoneQualityChanged($line, $before, (string) $line->messaging_limit_tier);
-            } catch (\Throwable) {
-            }
+        // Email/WhatsApp on any quality change (legacy parity). Dedicated sync command
+        // also covers tier-only changes; this path covers YELLOW/RED/GREEN moves from health.
+        try {
+            app(AlertDispatcher::class)->phoneQualityChanged($line, $before, $beforeTier);
+        } catch (\Throwable $e) {
+            Log::warning('Phone quality change notify failed', [
+                'line_id' => $line->id,
+                'tenant_id' => $tenantId,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 

@@ -8,6 +8,7 @@ use App\Domains\Api\Http\Controllers\V1\CampaignApiController;
 use App\Domains\Api\Http\Controllers\V1\DirectMessageApiController;
 use App\Domains\Api\Http\Controllers\V1\ListApiController;
 use App\Domains\Api\Http\Controllers\V1\LoginTokenApiController;
+use App\Domains\Api\Http\Controllers\V1\PartnerInboxApiController;
 use App\Domains\Api\Http\Controllers\V1\StatisticsApiController;
 use App\Domains\Api\Http\Controllers\V1\SubscriberApiController;
 use App\Domains\Api\Http\Controllers\V1\SubscriptionApiController;
@@ -41,6 +42,16 @@ Route::prefix('v1')
         // Direct message
         Route::post('/directmessage', [DirectMessageApiController::class, 'send']);
         Route::get('/getstatusofmessage', [DirectMessageApiController::class, 'status']);
+
+        // Partner Inbox (number-locked send / receive — e.g. GMN Concrete)
+        Route::get('/inbox/phones', [PartnerInboxApiController::class, 'phones']);
+        Route::get('/inbox/conversations', [PartnerInboxApiController::class, 'conversations']);
+        Route::get('/inbox/messages', [PartnerInboxApiController::class, 'messages']);
+        Route::get('/inbox/unread-count', [PartnerInboxApiController::class, 'unreadCount']);
+        Route::get('/inbox/window-status', [PartnerInboxApiController::class, 'windowStatus']);
+        Route::post('/inbox/send-message', [PartnerInboxApiController::class, 'sendMessage']);
+        Route::post('/inbox/send-media', [PartnerInboxApiController::class, 'sendMedia']);
+        Route::post('/inbox/send-template', [PartnerInboxApiController::class, 'sendTemplate']);
 
         // Lists
         Route::get('/lists', [ListApiController::class, 'index']);
