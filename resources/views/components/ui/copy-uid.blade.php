@@ -2,6 +2,7 @@
     'value' => '',
     'label' => 'UID',
     'compact' => false,
+    'iconOnly' => false,
 ])
 
 @php
@@ -13,6 +14,20 @@
 @endphp
 
 @if ($uid !== '')
+  @if ($iconOnly)
+    <button
+      type="button"
+      data-copy-uid="{{ $uid }}"
+      {{ $attributes->class([
+        'inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-text-subtle transition hover:border-green-500/40 hover:bg-green-50 hover:text-green-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-green-500/40',
+      ]) }}
+      aria-label="Copy {{ $label }}"
+      title="Copy {{ $label }}"
+    >
+      <img src="{{ asset('images/icons/clipboard-text.svg') }}" alt="" class="size-3.5 opacity-80" width="14" height="14">
+      <span data-copy-uid-label class="sr-only">Copy</span>
+    </button>
+  @else
   <div
     {{ $attributes->class([
       'group/copy-uid inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border bg-surface/80',
@@ -38,6 +53,7 @@
       <span data-copy-uid-label>Copy</span>
     </button>
   </div>
+  @endif
 
   @once
     @push('scripts')
@@ -74,14 +90,20 @@
                 document.body.removeChild(input);
               }
 
-              if (label) {
+              if (label && !label.classList.contains('sr-only')) {
                 label.textContent = 'Copied';
                 window.setTimeout(function () {
                   label.textContent = previous || 'Copy';
                 }, 1600);
+              } else {
+                var originalTitle = btn.getAttribute('title') || btn.getAttribute('aria-label') || 'Copy';
+                btn.setAttribute('title', 'Copied');
+                window.setTimeout(function () {
+                  btn.setAttribute('title', originalTitle);
+                }, 1600);
               }
             } catch (error) {
-              if (label) {
+              if (label && !label.classList.contains('sr-only')) {
                 label.textContent = 'Failed';
                 window.setTimeout(function () {
                   label.textContent = previous || 'Copy';

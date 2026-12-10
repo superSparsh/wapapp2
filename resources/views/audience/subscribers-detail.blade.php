@@ -18,11 +18,14 @@
           ])>{{ $contact->status?->label() ?? 'Unknown' }}</span>
         </x-slot:actions>
       </x-ui.page-header>
-      @if (filled($contact->uuid))
-        <div class="mt-2">
-          <x-ui.copy-uid :value="$contact->uuid" label="Subscriber UID" />
-        </div>
-      @endif
+      <div class="mt-2 flex flex-wrap items-center gap-2">
+        @if (filled($contact->phone))
+          <x-ui.copy-uid :value="$contact->phone" label="Phone" :compact="true" />
+        @endif
+        @if (filled($contact->uuid))
+          <x-ui.copy-uid :value="$contact->uuid" label="Subscriber UID" :compact="true" />
+        @endif
+      </div>
     </div>
 
     @if (session('status'))

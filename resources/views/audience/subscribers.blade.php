@@ -167,7 +167,12 @@
                   data-bulk-checkbox
                 >
                 <img src="{{ asset('images/audience/avatar-placeholder.svg') }}" alt="" class="size-8 shrink-0 rounded-full" width="32" height="32">
-                <span class="fd-table-name whitespace-nowrap">{{ $contact->phone }}</span>
+                <div class="flex min-w-0 items-center gap-1.5">
+                  <span class="fd-table-name whitespace-nowrap">{{ $contact->phone }}</span>
+                  @if (filled($contact->phone))
+                    <x-ui.copy-uid :value="$contact->phone" label="phone number" :icon-only="true" />
+                  @endif
+                </div>
               </div>
             </td>
             <td class="w-[88px] p-2">
