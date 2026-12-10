@@ -1,6 +1,6 @@
 <x-team.form-page
   title="Create team member"
-  subtitle="Add their details — we’ll email an invite so they can set a password. They’re assigned to you automatically."
+  subtitle="Add their details - we’ll email an invite so they can set a password. They’re assigned to you automatically."
   :back-url="route('manager.team.index')"
   back-label="Back to assigned members"
   layout-active="manager.team.index"

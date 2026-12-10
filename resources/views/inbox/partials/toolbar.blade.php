@@ -33,7 +33,7 @@
   $unreadTotal = (int) ($unreadTotal ?? 0);
   $unreadCountLabel = $unreadTotal > 99 ? '99+' : (string) $unreadTotal;
 
-  // Unread is a dedicated toolbar control now — keep other filters, toggle scope only.
+  // Unread is a dedicated toolbar control now - keep other filters, toggle scope only.
   $unreadQuery = array_filter([
     'q' => $filters['search'] ?? null,
     'scope' => 'unread',

@@ -162,7 +162,7 @@ class CalendlyEventSyncService
 
     /**
      * Legacy CAMS template variables (SendsCalendlyWhatsapp).
-     * Missing links must be "N/A" — empty/null values cause InvalidParameter.
+     * Missing links must be "N/A" - empty/null values cause InvalidParameter.
      *
      * @return array<string, string>
      */

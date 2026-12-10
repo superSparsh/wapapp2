@@ -128,7 +128,7 @@ class ContactService
 
         $contact = $contact->fresh()->load('tags');
 
-        // Only send when opt-in is newly enabled — not on every profile save.
+        // Only send when opt-in is newly enabled - not on every profile save.
         if ($willEnableOptIn && ! $wasOptInEnabled) {
             $this->optInMessageService->sendOptInToContact($contact);
         }

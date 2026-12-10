@@ -92,7 +92,7 @@ class GoogleCalendarEventSyncService
         // Notify customer + admin with canceled templates before the row is deleted.
         $this->notifyCanceled($integration, $event);
 
-        // Already canceled locally — still try platform delete, but don't block local cleanup.
+        // Already canceled locally - still try platform delete, but don't block local cleanup.
         $deleted = $this->api->deleteEvent(
             $integration,
             $platformEventId,
@@ -388,7 +388,7 @@ class GoogleCalendarEventSyncService
                 'integration_id' => $integration->id,
             ]);
 
-            // Do not mark notified_created — enabling WhatsApp later + Resend/sync can still send.
+            // Do not mark notified_created - enabling WhatsApp later + Resend/sync can still send.
             return [
                 'ok' => false,
                 'skipped' => true,

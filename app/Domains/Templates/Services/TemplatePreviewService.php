@@ -98,7 +98,7 @@ class TemplatePreviewService
             || preg_match('/\{\{[a-zA-Z0-9_]+\}\}/', (string) $mediaUrl) === 1
         );
 
-        // Prefer a public https media_url (provider/CDN) when available — mobile JWT cannot
+        // Prefer a public https media_url (provider/CDN) when available - mobile JWT cannot
         // use cookie-gated /templates/media routes. Fall back to local previewUrl(media_path).
         // Dynamic $(variable) media URLs stay as placeholders (legacy parity).
         $resolveHeaderMedia = function () use ($dynamicHeaderMedia, $mediaPath, $mediaUrl): ?string {
@@ -182,8 +182,8 @@ class TemplatePreviewService
                         ),
                     );
 
-                    // Prefer a public https URL (CDN / legacy host) when available — same as
-                    // standard header media — then fall back to the auth-gated stream route.
+                    // Prefer a public https URL (CDN / legacy host) when available - same as
+                    // standard header media - then fall back to the auth-gated stream route.
                     $media = null;
                     if (filled($resolvedUrl) && preg_match('#^https?://#i', (string) $resolvedUrl) === 1
                         && ! str_contains((string) $resolvedUrl, '/templates/media/')) {

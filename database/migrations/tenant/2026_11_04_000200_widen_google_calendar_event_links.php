@@ -15,7 +15,7 @@ return new class extends Migration
         }
 
         // Production MySQL: Google htmlLink / Meet URLs can exceed VARCHAR(255).
-        // SQLite tests already get TEXT from the create migration — skip ALTER.
+        // SQLite tests already get TEXT from the create migration - skip ALTER.
         if (Schema::getConnection()->getDriverName() !== 'mysql') {
             return;
         }

@@ -103,7 +103,7 @@ class CustomerReadinessController extends Controller
 
     public function extractRegistration(Request $request): JsonResponse
     {
-        // Avoid brittle mimes:pdf guessing — RegistrationCertificateService checks %PDF magic.
+        // Avoid brittle mimes:pdf guessing - RegistrationCertificateService checks %PDF magic.
         $request->validate([
             'regdoc_file' => ['required', 'file', 'max:5120'],
         ]);

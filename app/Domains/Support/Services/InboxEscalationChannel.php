@@ -61,7 +61,7 @@ class InboxEscalationChannel implements SupportEscalationChannel
             $body = $alreadyEscalated
                 ? (string) config(
                     'support.handoff.already_queued_message',
-                    'You are already in our agent queue. Please wait — an expert typically replies within 15–30 minutes during Monday–Friday, 10:00 AM – 6:00 PM IST.',
+                    'You are already in our agent queue. Please wait - an expert typically replies within 15–30 minutes during Monday–Friday, 10:00 AM – 6:00 PM IST.',
                 )
                 : $confirmationMessage;
 

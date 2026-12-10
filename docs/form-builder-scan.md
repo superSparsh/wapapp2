@@ -16,7 +16,7 @@ FORM_OCR_TIMEOUT=15
 
 Run the OCR service: see [`services/form-ocr/README.md`](../services/form-ocr/README.md).
 
-Add an active key under **AI Settings** for whichever provider you use (OpenAI / Gemini / Tittu). Scan uses that same key — no separate OpenAI-only requirement.
+Add an active key under **AI Settings** for whichever provider you use (OpenAI / Gemini / Tittu). Scan uses that same key - no separate OpenAI-only requirement.
 
 ## Example / demo link
 

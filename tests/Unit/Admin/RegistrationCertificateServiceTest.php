@@ -91,7 +91,7 @@ class RegistrationCertificateServiceTest extends TestCase
         file_put_contents($path, "%PDF-1.4\nfake\n");
         $file = new UploadedFile($path, 'cert.exe.pdf', 'application/pdf', null, true);
 
-        // Name contains .exe — blocked by security check
+        // Name contains .exe - blocked by security check
         $result = app(RegistrationCertificateService::class)->extractFromUpload($file);
         $this->assertFalse($result['valid']);
     }

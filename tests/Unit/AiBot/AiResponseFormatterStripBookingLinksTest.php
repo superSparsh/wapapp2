@@ -14,7 +14,7 @@ class AiResponseFormatterStripBookingLinksTest extends TestCase
     public function it_strips_calendly_urls_and_booking_cta(): void
     {
         $input = "I'm sorry to hear you're running into trouble with your campaigns! "
-            ."To get this sorted quickly, let's have one of our experts take a look—"
+            ."To get this sorted quickly, let's have one of our experts take a look-"
             ."please book a time that works for you right here: "
             .'https://calendly.com/tekpro-connect/25min?month=2026-01';
 

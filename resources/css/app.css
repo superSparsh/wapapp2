@@ -317,7 +317,7 @@
         text-align: left;
     }
 
-    /* Sit only on the contact-name slot — never spill over the message bubble / header media */
+    /* Sit only on the contact-name slot - never spill over the message bubble / header media */
     .phone-preview-header-name--compact {
         top: 7.2%;
         left: 21%;
@@ -431,7 +431,7 @@
     transform: scale(0.85);
 }
 
-/* Mobile / PWA: show either the thread list or the open chat — never both stacked. */
+/* Mobile / PWA: show either the thread list or the open chat - never both stacked. */
 @media (max-width: 1023px) {
     /* Prefer dynamic viewport so list/chat are not clipped under mobile browser chrome. */
     body:has([data-inbox-root]) {
@@ -1225,7 +1225,7 @@ body.builder-fullscreen > .flex > div > .min-h-0 > main > .flex > .flex-col:firs
     z-index: 9999;
 }
 
-/* Filter wrappers from pages often hardcode min-w-[140px] — let them flex on phones. */
+/* Filter wrappers from pages often hardcode min-w-[140px] - let them flex on phones. */
 @media (max-width: 639px) {
     [data-listing-toolbar] [data-listing-filters] > * {
         min-width: 0 !important;

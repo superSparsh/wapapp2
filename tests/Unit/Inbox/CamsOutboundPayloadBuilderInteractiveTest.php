@@ -84,7 +84,7 @@ class CamsOutboundPayloadBuilderInteractiveTest extends TestCase
             'contact_name' => $contact->name,
         ]);
 
-        // Empty data ([] after metadata cast, or {}) is invalid for Meta CTA flows —
+        // Empty data ([] after metadata cast, or {}) is invalid for Meta CTA flows -
         // must be omitted so Content has only {"screen":"..."}.
         $interactive = [
             'type' => 'flow',

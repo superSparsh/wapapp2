@@ -154,7 +154,7 @@ class InboxMessageService
             $metadata,
         );
 
-        // Flow / interactive replies sometimes land as text/"Sent" — still render as interactive.
+        // Flow / interactive replies sometimes land as text/"Sent" - still render as interactive.
         if (
             $messageType !== 'interactive'
             && is_array($interactivePreview)

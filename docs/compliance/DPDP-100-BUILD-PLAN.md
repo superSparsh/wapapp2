@@ -2,7 +2,7 @@
 
 **Publish rule:** Privacy Policy, Terms, Breach playbook, cookie banner, and public footer/login links stay **draft / login-gated** until leadership review. Flip with `LEGAL_PUBLIC_PUBLISH=true` only after sign-off.
 
-## Product (in-app) — build in code
+## Product (in-app) - build in code
 
 | Area | Status target | Notes |
 |------|---------------|--------|
@@ -37,4 +37,4 @@ Track on Admin → DPDP readiness as pending/partial until evidence attached:
 2. Set `LEGAL_PUBLIC_PUBLISH=true`
 3. Link Privacy + Terms on login/footer
 4. Optionally enable cookie banner
-5. Re-run Admin DPDP readiness — public_publish → done
+5. Re-run Admin DPDP readiness - public_publish → done

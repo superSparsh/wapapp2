@@ -147,7 +147,7 @@ const ReactFlowInteractiveMessageModule = ({
         if (nodeData.selectedFlowData) {
           setSelectedFlowData(nodeData.selectedFlowData);
         } else {
-          // Older nodes may only have flow_id — reload JSON for variable chips/preview.
+          // Older nodes may only have flow_id - reload JSON for variable chips/preview.
           fetchFlowJson(nodeData.flow_id);
         }
       }

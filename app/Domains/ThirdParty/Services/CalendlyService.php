@@ -161,7 +161,7 @@ class CalendlyService
                         'reason' => 'Canceled from WapApp',
                     ]);
 
-                // 201/200 = canceled. 403/404 often means already canceled / gone — still remove locally.
+                // 201/200 = canceled. 403/404 often means already canceled / gone - still remove locally.
                 if (! $response->successful() && ! in_array($response->status(), [403, 404], true)) {
                     $platformError = (string) (
                         $response->json('message')

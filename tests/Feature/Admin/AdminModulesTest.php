@@ -397,13 +397,13 @@ class AdminModulesTest extends TestCase
             'status' => \App\Enums\MessageStatus::Failed,
             'created_at' => now()->subDays(1),
         ]);
-        // Outside window — must not count in default 30d? Wait, 40 days ago excluded from 30d.
+        // Outside window - must not count in default 30d? Wait, 40 days ago excluded from 30d.
         \App\Models\Message::factory()->outbound()->create([
             'conversation_id' => $conversation->id,
             'status' => \App\Enums\MessageStatus::Failed,
             'created_at' => now()->subDays(40),
         ]);
-        // Inbound — excluded
+        // Inbound - excluded
         \App\Models\Message::factory()->create([
             'conversation_id' => $conversation->id,
             'status' => \App\Enums\MessageStatus::Read,

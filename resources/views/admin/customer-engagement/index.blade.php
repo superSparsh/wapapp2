@@ -3,7 +3,7 @@
     <div>
       <h1 class="text-2xl font-bold text-text-primary">Customer Engagement</h1>
       <p class="text-sm text-text-subtle opacity-70">
-        Connected customers who are underusing WapApp — email check-ins until usage resumes.
+        Connected customers who are underusing WapApp - email check-ins until usage resumes.
       </p>
     </div>
     <a href="{{ route('admin.customer-engagement.export', request()->query()) }}" class="rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:bg-surface">Export CSV</a>
@@ -149,7 +149,7 @@
               {{ format_ist($row['last_sent_at'], 'd M Y') }}
               <div class="text-[11px] text-text-subtle">{{ (int) ($row['send_count'] ?? 0) }} sent</div>
             @else
-              —
+              -
             @endif
           </td>
           <td class="fd-table-cell p-2 align-middle"><x-admin.status-badge :status="$row['status']" /></td>

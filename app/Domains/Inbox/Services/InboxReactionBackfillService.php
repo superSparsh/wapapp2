@@ -10,7 +10,7 @@ use App\Models\Message;
 
 /**
  * Rewrite legacy inbound reactions stored as text / "[REACTION message]".
- * Requires metadata.raw_message (or a recoverable emoji body) — otherwise skipped.
+ * Requires metadata.raw_message (or a recoverable emoji body) - otherwise skipped.
  */
 final class InboxReactionBackfillService
 {

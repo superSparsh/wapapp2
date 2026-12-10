@@ -77,7 +77,7 @@
         ] as $label => $value)
           <div>
             <dt class="text-xs uppercase tracking-wide text-text-subtle">{{ $label }}</dt>
-            <dd class="mt-0.5 font-semibold break-all">{{ $value ?: '—' }}</dd>
+            <dd class="mt-0.5 font-semibold break-all">{{ $value ?: '-' }}</dd>
           </div>
         @endforeach
       </dl>
@@ -98,11 +98,11 @@
         </div>
         <div>
           <dt class="text-xs uppercase tracking-wide text-text-subtle">Zoho status</dt>
-          <dd class="mt-0.5 font-semibold">{{ $detail['zoho']['status'] ?? '—' }}</dd>
+          <dd class="mt-0.5 font-semibold">{{ $detail['zoho']['status'] ?? '-' }}</dd>
         </div>
         <div>
           <dt class="text-xs uppercase tracking-wide text-text-subtle">Invoice</dt>
-          <dd class="mt-0.5 font-semibold">{{ $detail['zoho']['invoice_number'] ?? '—' }}</dd>
+          <dd class="mt-0.5 font-semibold">{{ $detail['zoho']['invoice_number'] ?? '-' }}</dd>
         </div>
         @if (! empty($detail['zoho']['last_error']))
           <div class="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-600">{{ $detail['zoho']['last_error'] }}</div>

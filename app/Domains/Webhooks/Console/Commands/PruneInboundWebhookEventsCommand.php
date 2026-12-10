@@ -115,7 +115,7 @@ class PruneInboundWebhookEventsCommand extends Command
 
         $this->info("Deleted {$deleted} row(s).");
         if ($matched > $deleted) {
-            $this->comment('More rows remain — run again.');
+            $this->comment('More rows remain - run again.');
         }
 
         return self::SUCCESS;

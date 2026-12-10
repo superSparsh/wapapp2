@@ -120,7 +120,7 @@ class CamsOutboundPayloadBuilder
 
     /**
      * Meta/CAMS: flow_action_payload.data must be a non-empty object when present.
-     * Empty [] (metadata round-trip of {}) or {} causes (#131009) dynamic_object —
+     * Empty [] (metadata round-trip of {}) or {} causes (#131009) dynamic_object -
      * omit data entirely. Keep non-empty maps as objects for JSON encoding.
      *
      * @param  array<string, mixed>  $interactive

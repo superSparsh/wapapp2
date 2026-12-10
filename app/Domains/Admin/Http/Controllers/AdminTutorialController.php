@@ -152,7 +152,7 @@ class AdminTutorialController extends Controller
                 $previousFilename !== ''
                 && $this->videoStorage->exists($previousFilename)
             ) {
-                // Pointing at a new file that already exists — keep old as fallback.
+                // Pointing at a new file that already exists - keep old as fallback.
                 $data['previous_youtube_id'] = $previousFilename;
             }
 
@@ -184,7 +184,7 @@ class AdminTutorialController extends Controller
 
         if ($playback['path'] === null) {
             $message .= ' Warning: no playable file on disk yet for '.$tutorial->youtube_id
-                .' — upload the MP4 or keep the previous filename available as fallback.';
+                .' - upload the MP4 or keep the previous filename available as fallback.';
         } elseif ($playback['using_fallback']) {
             $message .= ' Playing previous file ('.$playback['filename'].') until the new filename is on disk.';
         }

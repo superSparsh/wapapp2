@@ -115,7 +115,7 @@ class RegistrationPdfExtractor
         $normalized = (string) preg_replace('/[ \t]+/', ' ', $text);
         $upper = strtoupper($normalized);
 
-        // MSME first — "REGISTRATION CERTIFICATE" appears on both GST and Udyam/UAM PDFs.
+        // MSME first - "REGISTRATION CERTIFICATE" appears on both GST and Udyam/UAM PDFs.
         $looksUdyam = str_contains($upper, 'UDYAM REGISTRATION')
             || str_contains($upper, 'UDYAM REGISTRATION NUMBER')
             || str_contains($upper, 'UDYAM-')
@@ -144,7 +144,7 @@ class RegistrationPdfExtractor
             'GSTIN/UIN',
             'GSTIN / UIN',
         ]);
-        // Only hunt GSTIN when this is (or might be) a GST certificate — avoids false hits on MSME PDFs.
+        // Only hunt GSTIN when this is (or might be) a GST certificate - avoids false hits on MSME PDFs.
         if (($result['document_type'] ?? null) !== 'UDYAM') {
             $result['gstin'] = $this->findGstinCandidate((string) ($gstinFromLabel ?? ''), $normalized);
         }
@@ -387,7 +387,7 @@ class RegistrationPdfExtractor
                 default => $chars[$i],
             };
         }
-        // positions 2-6 letters (PAN first 5) — digits mistaken as letters rare; 0->O, 1->I
+        // positions 2-6 letters (PAN first 5) - digits mistaken as letters rare; 0->O, 1->I
         foreach ([2, 3, 4, 5, 6] as $i) {
             $chars[$i] = match ($chars[$i]) {
                 '0' => 'O',
@@ -747,7 +747,7 @@ class RegistrationPdfExtractor
             }
         }
 
-        // Do not scrape binary PDF bytes — that invents false "text" and can
+        // Do not scrape binary PDF bytes - that invents false "text" and can
         // short-circuit the OCR path for Microsoft Print-to-PDF certificates.
         return '';
     }

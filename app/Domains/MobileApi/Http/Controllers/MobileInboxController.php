@@ -143,7 +143,7 @@ class MobileInboxController extends Controller
     public function getConversations(Request $request): JsonResponse
     {
         // Legacy leftDataForOpen shape: data is a Map with nested `data` list.
-        // Flutter parses `response['data']` as Map — a top-level List crashes the app.
+        // Flutter parses `response['data']` as Map - a top-level List crashes the app.
         $maxPerPage = max(1, (int) config('inbox.max_threads_per_page', 500));
         $defaultPerPage = max(1, (int) config('inbox.threads_per_page', 250));
         $limit = min($maxPerPage, max(1, $request->integer('per_page') ?: $defaultPerPage));
@@ -830,7 +830,7 @@ class MobileInboxController extends Controller
     }
 
     /**
-     * Native media players often cannot send Authorization headers — embed JWT query token.
+     * Native media players often cannot send Authorization headers - embed JWT query token.
      */
     private function withMobileAccessToken(string $url): string
     {

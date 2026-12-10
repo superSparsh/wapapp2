@@ -67,7 +67,7 @@ return [
         'reminder_days' => [30, 7, 3, 1],
         'whatsapp_template' => env('ALERT_WA_TEMPLATE_PLAN_EXPIRATION', 'plan_expiration_notification_wapapp'),
         'whatsapp_renewal_template' => env('ALERT_WA_TEMPLATE_PLAN_RENEWAL', 'plan_renewal_reminder_wapapp'),
-        // Optional numeric CAMS TemplateCodes — skips List/Detail when set.
+        // Optional numeric CAMS TemplateCodes - skips List/Detail when set.
         'whatsapp_template_code' => env('ALERT_WA_TEMPLATE_PLAN_EXPIRATION_CODE'),
         'whatsapp_renewal_template_code' => env('ALERT_WA_TEMPLATE_PLAN_RENEWAL_CODE'),
     ],

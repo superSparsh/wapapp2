@@ -56,10 +56,10 @@
           </form>
         </div>
         @if (blank($tenant->phone))
-          <p class="mt-2 text-xs text-amber-700">Customer phone missing — WhatsApp will only go to admin numbers (if configured).</p>
+          <p class="mt-2 text-xs text-amber-700">Customer phone missing - WhatsApp will only go to admin numbers (if configured).</p>
         @endif
         @if (blank($tenant->email))
-          <p class="mt-2 text-xs text-amber-700">Customer email missing — email will only go to admin inboxes (if configured).</p>
+          <p class="mt-2 text-xs text-amber-700">Customer email missing - email will only go to admin inboxes (if configured).</p>
         @endif
       </div>
     </div>

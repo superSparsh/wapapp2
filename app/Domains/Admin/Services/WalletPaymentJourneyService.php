@@ -222,7 +222,7 @@ class WalletPaymentJourneyService
             }
         } elseif ($walletDone) {
             $zohoState = 'active';
-            $zohoDetail = 'Not started yet — retry if needed';
+            $zohoDetail = 'Not started yet - retry if needed';
         }
 
         return [
@@ -246,7 +246,7 @@ class WalletPaymentJourneyService
                 'state' => $walletDone ? 'done' : ($paidDone ? 'error' : 'pending'),
                 'detail' => $walletDone
                     ? ((string) $wallet->currency).' '.$wallet->amount
-                    : ($paidDone ? 'Missing — use Complete from Razorpay' : 'Waiting for payment'),
+                    : ($paidDone ? 'Missing - use Complete from Razorpay' : 'Waiting for payment'),
             ],
             [
                 'key' => 'zoho',

@@ -123,7 +123,7 @@ final class OptionNodeWaitHydrator
     {
         $options = [];
 
-        // List nodes must read sections first — some payloads also carry an empty buttons key.
+        // List nodes must read sections first - some payloads also carry an empty buttons key.
         if ($interactiveType === 'list' || isset($data['sections']) || isset($data['list_sections']) || isset($data['listItems'])) {
             foreach ($data['sections'] ?? $data['list_sections'] ?? $data['listItems'] ?? [] as $section) {
                 if (! is_array($section)) {

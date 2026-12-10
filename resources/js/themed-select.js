@@ -605,7 +605,7 @@ export function initThemedSelectObserver() {
             return;
         }
 
-        // Typing in the portaled search box can scroll ancestors on mobile — keep open.
+        // Typing in the portaled search box can scroll ancestors on mobile - keep open.
         const search = openSelect.menu.querySelector('[data-themed-select-search]');
         if (search instanceof HTMLElement && document.activeElement === search) {
             ignoreScrollUntil = Date.now() + 800;
@@ -621,7 +621,7 @@ export function initThemedSelectObserver() {
             return;
         }
 
-        // Keyboard open/close on mobile changes height only — reposition, do not close.
+        // Keyboard open/close on mobile changes height only - reposition, do not close.
         const openedRecently = Date.now() - (openSelect.openedAt || 0) < 1500;
         if (openedRecently || isCoarsePointerDevice()) {
             ignoreScrollUntil = Date.now() + 800;

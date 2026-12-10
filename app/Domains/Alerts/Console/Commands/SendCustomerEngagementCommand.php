@@ -38,7 +38,7 @@ class SendCustomerEngagementCommand extends Command
         }
 
         if (! $enabled && $manualTest) {
-            $this->warn('Automation is off — running manual test only.');
+            $this->warn('Automation is off - running manual test only.');
         }
 
         $sent = 0;

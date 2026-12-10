@@ -1,4 +1,4 @@
-# Static download folder — serve files only, never execute scripts.
+# Static download folder - serve files only, never execute scripts.
 
 Options -ExecCGI -Indexes
 

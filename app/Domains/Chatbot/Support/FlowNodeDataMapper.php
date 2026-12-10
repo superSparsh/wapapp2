@@ -44,7 +44,7 @@ class FlowNodeDataMapper
 
     /**
      * Drop only exact duplicate wires (same source + handle + target).
-     * Keep fan-out (one node → many targets) — the engine multi-sends those in order.
+     * Keep fan-out (one node → many targets) - the engine multi-sends those in order.
      *
      * @param  array<int, array<string, mixed>>  $edges
      * @return array<int, array<string, mixed>>

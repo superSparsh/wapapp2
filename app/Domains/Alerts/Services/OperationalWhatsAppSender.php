@@ -50,7 +50,7 @@ class OperationalWhatsAppSender
         $logicalName = trim((string) ($sender['logical_name'] ?? ''));
         $fallbackCode = trim((string) ($sender['fallback_code'] ?? ''));
         // Keep caller/template language as-is (including "en"). Only use ops default
-        // when the caller did not specify a language — remapping en→en_GB here caused
+        // when the caller did not specify a language - remapping en→en_GB here caused
         // DetailError.TemplateNotExist for Google/Calendly templates approved as "en".
         $language = $preferredLanguage !== ''
             ? $preferredLanguage
@@ -241,7 +241,7 @@ class OperationalWhatsAppSender
                 }
 
                 try {
-                    // Prefer POST form — GET query strings can mangle TemplateParams JSON
+                    // Prefer POST form - GET query strings can mangle TemplateParams JSON
                     // (same reason AlibabaCamsClient uses signedFormPost for SendChatappMessage).
                     $response = $this->signedFormPost($payload, $accessKeyId, $accessKeySecret);
                     $parsed = $this->parseCamsResponse($response);
@@ -294,7 +294,7 @@ class OperationalWhatsAppSender
 
                 $lastParsed = $parsed;
                 $errorText = strtolower((string) ($parsed['error'] ?? ''));
-                // Wrong Language often surfaces as TemplateNotExist — try next locale / code.
+                // Wrong Language often surfaces as TemplateNotExist - try next locale / code.
                 if (! str_contains($errorText, 'templatenotexist') && ! str_contains($errorText, 'template is not exist')) {
                     $detailed = $this->formatDeliveryError(
                         camsError: (string) ($parsed['error'] ?? 'WhatsApp API did not return success.'),
@@ -397,7 +397,7 @@ class OperationalWhatsAppSender
             'Template: '.$template.($providerCode ? ' (code '.$providerCode.')' : ''),
             'Language: '.($language !== '' ? $language : 'n/a'),
             'From: '.($from !== '' ? $from : 'missing').' · To: '.($to !== '' ? $to : 'missing'),
-            'CustSpaceId: '.($custSpaceId !== '' ? $custSpaceId : 'MISSING — set OPERATIONAL_ALERTS_WA_CUST_SPACE_ID'),
+            'CustSpaceId: '.($custSpaceId !== '' ? $custSpaceId : 'MISSING - set OPERATIONAL_ALERTS_WA_CUST_SPACE_ID'),
             'Params: '.($paramParts !== [] ? implode(', ', $paramParts) : '(none)'),
         ];
 
@@ -463,7 +463,7 @@ class OperationalWhatsAppSender
 
     /**
      * CAMS SendChatappMessage needs a numeric TemplateCode. Config often stores the
-     * Meta template name (snake_case) — resolve via GetChatappTemplateDetail first,
+     * Meta template name (snake_case) - resolve via GetChatappTemplateDetail first,
      * then ListChatappTemplate.
      *
      * @return array{ok: bool, code: ?string, language: ?string, error: ?string}
@@ -517,7 +517,7 @@ class OperationalWhatsAppSender
 
         $lastError = null;
 
-        // 1) GetChatappTemplateDetail by TemplateName — more reliable than List for a known name
+        // 1) GetChatappTemplateDetail by TemplateName - more reliable than List for a known name
         //    (List on some CustSpaceIds returns opaque InvalidParameter / must not be null).
         foreach ($namesToFind as $searchName) {
             foreach ($languagesToTry as $tryLanguage) {
@@ -546,7 +546,7 @@ class OperationalWhatsAppSender
             }
         }
 
-        // 2) ListChatappTemplate — exact Name filter, then paginated unfiltered match
+        // 2) ListChatappTemplate - exact Name filter, then paginated unfiltered match
         foreach ($namesToFind as $searchName) {
             foreach ($languagesToTry as $tryLanguage) {
                 foreach ([true, false] as $filterByName) {
@@ -588,7 +588,7 @@ class OperationalWhatsAppSender
                         if (is_string($code) && $code !== '' && strtoupper($code) !== 'OK') {
                             $lastError = 'ListChatappTemplate: '.$this->extractCamsError($body, $response->body(), $response->status());
 
-                            // Keep trying other filters/languages — Name+Language can 400 while
+                            // Keep trying other filters/languages - Name+Language can 400 while
                             // unfiltered list / other locales still work on the same space.
                             break;
                         }
@@ -890,7 +890,7 @@ class OperationalWhatsAppSender
         if (is_string($message) && trim($message) !== '') {
             $text = is_string($code) && $code !== '' ? trim($message).' ('.$code.')' : trim($message);
             if (is_string($recommend) && trim($recommend) !== '') {
-                $text .= ' — '.$recommend;
+                $text .= ' - '.$recommend;
             }
 
             return $text;

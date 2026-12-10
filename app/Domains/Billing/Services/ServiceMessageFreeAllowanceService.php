@@ -14,7 +14,7 @@ use Throwable;
 
 /**
  * Meta-style free tier: N free SERVICE messages per calendar month per business phone number (WhatsApp line).
- * Quotas are NOT shared across lines — each WhatsApp number has its own 1000.
+ * Quotas are NOT shared across lines - each WhatsApp number has its own 1000.
  */
 class ServiceMessageFreeAllowanceService
 {
@@ -32,7 +32,7 @@ class ServiceMessageFreeAllowanceService
      * Try to consume one free service-message slot for this line this month.
      * Returns true when the message should be free (no wallet debit).
      *
-     * On system errors (missing table, etc.) returns true (fail open — do not charge)
+     * On system errors (missing table, etc.) returns true (fail open - do not charge)
      * so a missing migration cannot silently bill customers.
      */
     public function tryConsumeFree(?int $whatsappLineId, ?Carbon $asOf = null): bool
@@ -44,7 +44,7 @@ class ServiceMessageFreeAllowanceService
 
         $lineId = $whatsappLineId ?? $this->defaultLineId();
         if ($lineId === null || $lineId <= 0) {
-            // Free tier is enabled but we cannot attribute a line — do NOT bill.
+            // Free tier is enabled but we cannot attribute a line - do NOT bill.
             Log::warning('Service free allowance: no WhatsApp line id; granting free (fail open)', [
                 'whatsapp_line_id' => $whatsappLineId,
             ]);
@@ -76,7 +76,7 @@ class ServiceMessageFreeAllowanceService
                 return true;
             });
         } catch (Throwable $e) {
-            Log::error('Service free allowance check failed — skipping wallet charge (fail open)', [
+            Log::error('Service free allowance check failed - skipping wallet charge (fail open)', [
                 'whatsapp_line_id' => $lineId,
                 'year_month' => $yearMonth,
                 'error' => $e->getMessage(),
@@ -157,7 +157,7 @@ class ServiceMessageFreeAllowanceService
                 'used_count' => 0,
             ]);
         } catch (QueryException $e) {
-            // Concurrent first insert — re-read under lock.
+            // Concurrent first insert - re-read under lock.
             $row = ServiceMessageFreeUsage::query()
                 ->where('whatsapp_line_id', $lineId)
                 ->where('year_month', $yearMonth)

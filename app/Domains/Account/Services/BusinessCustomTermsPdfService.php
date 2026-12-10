@@ -22,7 +22,7 @@ class BusinessCustomTermsPdfService
     public function render(BusinessCustomTerm $term, Tenant $tenant): string
     {
         $header = [
-            (string) config('legal.product_name', 'WapApp').' — Custom Customer Terms',
+            (string) config('legal.product_name', 'WapApp').' - Custom Customer Terms',
             'Business: '.((string) ($tenant->company_name ?: $tenant->name ?: 'Business')),
             'Title: '.$term->title,
             'Status: '.($term->status?->label() ?? (string) $term->status).' · Version '.$term->version,

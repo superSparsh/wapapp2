@@ -129,7 +129,7 @@
                 <td class="px-4 py-3">{{ number_format((int) $row['requests_7d']) }}</td>
                 <td class="px-4 py-3">{{ number_format((int) $row['requests_30d']) }}</td>
                 <td class="px-4 py-3">{{ number_format((int) $row['tokens_30d']) }}</td>
-                <td class="px-4 py-3 text-xs text-text-subtle">{{ $row['last_used_at'] ?? '—' }}</td>
+                <td class="px-4 py-3 text-xs text-text-subtle">{{ $row['last_used_at'] ?? '-' }}</td>
               </tr>
             @endforeach
           </tbody>
@@ -202,7 +202,7 @@
                   @if ($provider['limit_rpm']) {{ $provider['requests_minute'] }}/{{ $provider['limit_rpm'] }} per min @endif
                   @if ($provider['limit_rpd']) <span class="block">{{ $provider['limit_rpd'] }}/day</span> @endif
                 </td>
-                <td class="px-4 py-3 text-xs text-text-subtle">{{ $provider['models'] !== [] ? implode(', ', array_slice($provider['models'], 0, 3)) : '—' }}</td>
+                <td class="px-4 py-3 text-xs text-text-subtle">{{ $provider['models'] !== [] ? implode(', ', array_slice($provider['models'], 0, 3)) : '-' }}</td>
               </tr>
             @endforeach
           </tbody>

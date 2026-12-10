@@ -278,7 +278,7 @@ final class MobileInboxPresenter
             );
         }
 
-        // Never hand expiring CDN/OSS URLs to the app — require a local lifetime copy.
+        // Never hand expiring CDN/OSS URLs to the app - require a local lifetime copy.
         if (preg_match('#^https?://#i', $raw) === 1) {
             return null;
         }
@@ -486,7 +486,7 @@ final class MobileInboxPresenter
 
     /**
      * Inbox list preview under the contact name.
-     * Media messages often have an empty body — show Photo/Video/etc instead.
+     * Media messages often have an empty body - show Photo/Video/etc instead.
      */
     private static function conversationPreview(?Message $latest): string
     {

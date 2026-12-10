@@ -6,7 +6,7 @@ return [
     // First paint + each "load more" page. Soft cap via max_threads_per_page.
     'threads_per_page' => (int) env('INBOX_THREADS_PER_PAGE', 250),
 
-    // Hard ceiling — above ~500 the inbox DOM gets slow on large campaign dumps.
+    // Hard ceiling - above ~500 the inbox DOM gets slow on large campaign dumps.
     'max_threads_per_page' => (int) env('INBOX_MAX_THREADS_PER_PAGE', 500),
 
     'messages_per_page' => (int) env('INBOX_MESSAGES_PER_PAGE', 50),

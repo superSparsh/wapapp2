@@ -56,7 +56,7 @@ class InboundWebhookRecorder
                 ->where('idempotency_key', Str::limit($idempotencyKey, 191, ''))
                 ->firstOrFail();
 
-            // Already handled — Alibaba retry is a true duplicate.
+            // Already handled - Alibaba retry is a true duplicate.
             if ($event->status === InboundWebhookStatus::Processed) {
                 return $event;
             }

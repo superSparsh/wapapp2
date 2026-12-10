@@ -82,7 +82,7 @@ class StoreInboundMediaJob implements ShouldBeUnique, ShouldQueue
             ]);
 
             // Permanent HTTP failures are recorded inside persistInboundMessageMedia.
-            // Do not retry — rethrowing would burn the remaining tries for nothing.
+            // Do not retry - rethrowing would burn the remaining tries for nothing.
             if ($e->isPermanent()) {
                 return;
             }

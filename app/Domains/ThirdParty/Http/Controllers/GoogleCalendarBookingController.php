@@ -123,7 +123,7 @@ class GoogleCalendarBookingController extends Controller
 
         $notify = null;
         if ($stored !== null) {
-            // Send WhatsApp immediately — do not wait for background sync.
+            // Send WhatsApp immediately - do not wait for background sync.
             $notify = $this->sync->notifyForCreatedEvent($integration, $stored);
         }
 

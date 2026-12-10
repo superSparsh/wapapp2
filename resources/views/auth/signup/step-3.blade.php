@@ -23,7 +23,7 @@
               rel="noopener"
               class="font-semibold text-primary-2 underline"
             >{{ config('legal.meta_policies.business_policy.label') }}</a>
-            (Meta / WhatsApp legal pages — save or print as PDF from the browser if needed).
+            (Meta / WhatsApp legal pages - save or print as PDF from the browser if needed).
         </p>
 
         @error('answer')

@@ -26,7 +26,7 @@ export function initPwa() {
  * Mirror inbox unread onto the installed app icon when the Badging API exists.
  * Android Chrome / Windows / ChromeOS: usually works.
  * iOS Home Screen web apps (newer iOS): may work when installed via Safari.
- * macOS Safari / older iOS: often unsupported — tab title badge still updates.
+ * macOS Safari / older iOS: often unsupported - tab title badge still updates.
  */
 export function setPwaAppBadge(count) {
     const next = Math.max(0, Math.floor(Number(count) || 0));
@@ -134,7 +134,7 @@ function initInstallButton() {
             return;
         }
 
-        // iOS never fires beforeinstallprompt — keep button enabled with Add to Home Screen flow.
+        // iOS never fires beforeinstallprompt - keep button enabled with Add to Home Screen flow.
         const iosFlow = isIosDevice();
         btn.disabled = false;
         btn.classList.remove('opacity-50');

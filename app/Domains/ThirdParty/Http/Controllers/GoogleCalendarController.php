@@ -379,7 +379,7 @@ class GoogleCalendarController extends Controller
                 ],
             );
 
-            // Send WhatsApp immediately — do not wait for background sync.
+            // Send WhatsApp immediately - do not wait for background sync.
             $notify = $this->sync->notifyForCreatedEvent($integration, $stored);
         }
 
@@ -389,7 +389,7 @@ class GoogleCalendarController extends Controller
         $meetLink = $this->api->extractMeetLink($googleEvent);
         $success = $meetLink
             ? 'Meeting created with Google Meet link.'
-            : 'Meeting created on Google Calendar. Meet link may appear after a short delay — click Sync Events.';
+            : 'Meeting created on Google Calendar. Meet link may appear after a short delay - click Sync Events.';
 
         $redirect = redirect()->route('integration.google-calendar', ['tab' => 'events'])
             ->with('success', $success);

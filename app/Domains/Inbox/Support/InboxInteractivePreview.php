@@ -50,7 +50,7 @@ final class InboxInteractivePreview
             $body = trim($fallbackBody);
         }
 
-        // Inbound Flow submit often has body "Sent" — prefer a clear title when we have answers.
+        // Inbound Flow submit often has body "Sent" - prefer a clear title when we have answers.
         if ($flowReply !== null) {
             $body = $flowReply['title'];
         }

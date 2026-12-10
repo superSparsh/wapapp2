@@ -41,7 +41,7 @@ final class CamsErrorPresenter
 
     /**
      * UI display string like legacy last_status: prefer cleaned CAMS/Meta text,
-     * fall back to lightly stripped raw — never invent "No error details…".
+     * fall back to lightly stripped raw - never invent "No error details…".
      */
     public static function legacyDisplayReason(?string $raw): ?string
     {

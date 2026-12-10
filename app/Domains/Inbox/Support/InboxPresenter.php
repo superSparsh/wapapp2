@@ -166,7 +166,7 @@ final class InboxPresenter
                 continue;
             }
 
-            // Lifetime playback must use our auth-gated stream — bare CDN/OSS URLs expire / CORS-break <audio>.
+            // Lifetime playback must use our auth-gated stream - bare CDN/OSS URLs expire / CORS-break <audio>.
             if (preg_match('#^https?://#i', $resolved) === 1 && ! str_contains($resolved, '/inbox/media/')) {
                 continue;
             }
@@ -179,7 +179,7 @@ final class InboxPresenter
 
     /**
      * Cursor uses the DB datetime string (not unix ts) so MySQL TIMESTAMP/timezone
-     * comparisons stay exact — critical when thousands of campaign chats share a second.
+     * comparisons stay exact - critical when thousands of campaign chats share a second.
      */
     public static function encodeCursor(?\DateTimeInterface $at, int $id): ?string
     {

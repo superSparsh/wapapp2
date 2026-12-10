@@ -1,5 +1,5 @@
 # Email Best Practices Guide  
-## Online Training Campaigns — Keep Emails Out of Spam & Improve Opens
+## Online Training Campaigns - Keep Emails Out of Spam & Improve Opens
 
 This guide outlines recommended practices for training-related emails so messages land in the inbox, get opened, and drive action.
 
@@ -24,9 +24,9 @@ This guide outlines recommended practices for training-related emails so message
 
 Recommended placement:
 
-1. **Near the top** — after 1–2 short lines (visible without scrolling on mobile)  
-2. **Middle** — after key details (for readers who scroll)  
-3. **End** — final reminder before the footer  
+1. **Near the top** - after 1–2 short lines (visible without scrolling on mobile)  
+2. **Middle** - after key details (for readers who scroll)  
+3. **End** - final reminder before the footer  
 
 ### CTA rules
 - Use **one primary CTA** (one main button / one main action)
@@ -55,7 +55,7 @@ Emails should be designed for a **~600px wide** layout.
 - Use **JPG** for photos, **PNG** for logos/UI
 - Always add **alt text**
 - Avoid large animated GIFs
-- Do not rely on images alone — text must still make sense if images are blocked
+- Do not rely on images alone - text must still make sense if images are blocked
 
 **Example banner sizes:** 600×300 or 600×338
 
@@ -67,13 +67,13 @@ Use this structure for training emails:
 
 1. **Preview / preheader text** (shows next to the subject in the inbox)  
 2. **Logo / brand** (small)  
-3. **Headline** — session or benefit name  
-4. **Short intro** — what it is and why it matters  
+3. **Headline** - session or benefit name  
+4. **Short intro** - what it is and why it matters  
 5. **Primary CTA**  
-6. **Details** — date/time, duration, agenda (bullet points)  
+6. **Details** - date/time, duration, agenda (bullet points)  
 7. **Optional tip or encouragement** (keep short)  
 8. **Secondary CTA** (same action as primary)  
-9. **Footer** — unsubscribe link, company details, support contact  
+9. **Footer** - unsubscribe link, company details, support contact  
 
 **Important:** Put useful text and the main CTA before heavy imagery. Image-heavy tops increase spam risk and reduce readability.
 
@@ -84,14 +84,14 @@ Use this structure for training emails:
 ### Subject line
 - Keep around **40–60 characters**
 - Be specific and personal  
-  - Good: “Riya, Module 3 is live — 20 min”  
+  - Good: “Riya, Module 3 is live - 20 min”  
   - Avoid: “IMPORTANT TRAINING UPDATE!!!”
 - Test 2 subject variants when possible
 
 ### Preview text (preheader)
 - Extend the subject; don’t repeat it  
   - Subject: “Live training tomorrow”  
-  - Preheader: “Agenda + join link inside — starts 11:00 AM IST”
+  - Preheader: “Agenda + join link inside - starts 11:00 AM IST”
 
 ### Sender name
 - Use a recognizable name, e.g.  

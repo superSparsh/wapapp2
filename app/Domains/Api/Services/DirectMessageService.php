@@ -160,7 +160,7 @@ class DirectMessageService
         // Flush any pending Alibaba status webhooks for this API message before responding.
         $this->apiStatusFastPath->refreshPendingStatusEventsForMessage($message);
 
-        // Status jobs end tenancy in finally — restore the API request tenant.
+        // Status jobs end tenancy in finally - restore the API request tenant.
         if ($tenant !== null && (! tenancy()->initialized || (string) tenant()?->getTenantKey() !== (string) $tenant->getTenantKey())) {
             if (tenancy()->initialized) {
                 tenancy()->end();

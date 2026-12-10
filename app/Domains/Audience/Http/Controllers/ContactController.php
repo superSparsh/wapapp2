@@ -83,7 +83,7 @@ class ContactController extends Controller
                 $rowErrors = is_array($cached['errors'] ?? null) ? $cached['errors'] : [];
 
                 if ($failed) {
-                    // One error flash only — layout shows toast once.
+                    // One error flash only - layout shows toast once.
                     session()->flash('error', 'Import failed: '.($cached['message'] ?? 'Unknown error.'));
                 } else {
                     session()->flash('status', "Import complete: {$imported} imported, {$skipped} skipped.");

@@ -934,7 +934,7 @@
           <option value="yes">Yes ✓</option>
           <option value="no">No</option>
         </select>
-        <div class="field-error" id="e-fbaccount">⚠ Select Yes if you have a personal Facebook account. Select No only if you don’t — that blocks onboarding.</div>
+        <div class="field-error" id="e-fbaccount">⚠ Select Yes if you have a personal Facebook account. Select No only if you don’t - that blocks onboarding.</div>
         <div class="field-block-msg" id="b-fbaccount" style="display:none">
           <span>🚫</span>
           <span><strong>We can’t onboard you without a personal Facebook account.</strong> Meta Business Manager must be linked to a personal Facebook account. Create one at <a href="https://www.facebook.com" target="_blank">facebook.com</a> before proceeding.</span>
@@ -1450,7 +1450,7 @@
 <!-- Facebook Page URL help modal -->
 <div class="modal-backdrop" id="facebookPageHelpModal" role="dialog" aria-modal="true" style="display:none;" onclick="if(event.target===this) closeFacebookPageHelp()">
   <div class="modal">
-    <h3>Find your Facebook Page URL — easy steps</h3>
+    <h3>Find your Facebook Page URL - easy steps</h3>
     <p style="font-size:0.86rem; color:var(--text-muted); margin:8px 0 12px;">
       You only need the public link people use to open your Page. Takes about a minute.
     </p>
@@ -1531,7 +1531,7 @@ async function goTo(idx, options = {}) {
       if (!(await validateSectionAsync(s))) {
         if (currentSection !== s) await goTo(s, { skipValidation: true });
         showToast(s === 0
-          ? '⚠ We can’t continue — fix the issues shown in step 1.'
+          ? '⚠ We can’t continue - fix the issues shown in step 1.'
           : '⚠ Please fix the highlighted issues before continuing.');
         return;
       }
@@ -1563,7 +1563,7 @@ async function nextSection(idx) {
   if (!ok) {
     scrollToFirstIssue(idx);
     showToast(idx === 0
-      ? '⚠ We can’t continue — fix the highlighted issues above.'
+      ? '⚠ We can’t continue - fix the highlighted issues above.'
       : '⚠ Please fix the highlighted issues before continuing.');
     return;
   }
@@ -1630,7 +1630,7 @@ function isHttpsUrl(v) {
 
 let websiteReachable = null; // null=unknown, true=ok, false=failed
 let websiteChecking = false;
-let fbPageCheckState = null; // null=unknown, true=ok, false=failed — Meta portfolio URL
+let fbPageCheckState = null; // null=unknown, true=ok, false=failed - Meta portfolio URL
 let fbPageCheckMsg = '';
 let fbPageDebounceTimer = null;
 let fbPageUrlCheckState = null; // Facebook Page URL (step 1)
@@ -1822,7 +1822,7 @@ async function probeWebsite(url) {
     websiteChecking = true;
     setWebsiteStatus('pending', '🌐 Checking website reachability...');
     updateContinueState(0);
-    // Server-side probe — browser cross-origin fetch fails on Cloudflare/CORP sites
+    // Server-side probe - browser cross-origin fetch fails on Cloudflare/CORP sites
     // even when the same URL opens fine in a new tab.
     const resp = await fetch(@json(route('customer.readiness.validate.website')), {
       method: 'POST',
@@ -1903,7 +1903,7 @@ async function onRegDocFileChange() {
   const input = get('f-regdoc-file');
   const file = input?.files?.[0] || null;
   if (!file) {
-    // File cleared — drop GST No. / Business name (must re-upload to continue).
+    // File cleared - drop GST No. / Business name (must re-upload to continue).
     clearRegistrationFields('Upload your GST or Udyam MSME certificate PDF.');
     setRegdocStatus('idle', '');
     refreshStep1OnboardBlockers();
@@ -2202,7 +2202,7 @@ function validateFieldInner(id) {
       }
       if (isFreeEmail(v)) {
         businessEmailCheckState = false;
-        businessEmailCheckMsg = 'Free email domains are not allowed. Use your company domain — we can’t onboard you with Gmail/Yahoo/Outlook.';
+        businessEmailCheckMsg = 'Free email domains are not allowed. Use your company domain - we can’t onboard you with Gmail/Yahoo/Outlook.';
         if (!silentValidation) setBusinessEmailStatus('err', '📧 Free email domains are not allowed. Use your company domain.');
         setInlineError(id, 'Use your company domain email. We can’t onboard with Gmail, Yahoo, Outlook, or other free emails.');
         showError(id);
@@ -2338,7 +2338,7 @@ function validateFieldInner(id) {
 
     case 'f-fbaccount':
       if (!v) {
-        setInlineError(id, 'Select Yes if you have a personal Facebook account. Select No only if you don’t — that blocks onboarding.');
+        setInlineError(id, 'Select Yes if you have a personal Facebook account. Select No only if you don’t - that blocks onboarding.');
         showError(id); refreshStep1OnboardBlockers(); return false;
       }
       if (v === 'no') { showBlock(id); refreshStep1OnboardBlockers(); return false; }
@@ -2867,7 +2867,7 @@ async function submitForm() {
     if (!(await validateSectionAsync(s))) {
       await goTo(s, { skipValidation: true });
       showToast(s === 0
-        ? '⚠ We can’t submit — fix the onboarding blockers in step 1.'
+        ? '⚠ We can’t submit - fix the onboarding blockers in step 1.'
         : '⚠ Please fix all errors before submission.');
       return;
     }

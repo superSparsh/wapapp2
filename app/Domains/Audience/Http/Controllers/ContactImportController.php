@@ -90,7 +90,7 @@ class ContactImportController extends Controller
                 'local',
             )->onQueue($queue);
         } catch (\Throwable $e) {
-            // Sync queue rethrows job failures — one error flash (banner + toast via layout).
+            // Sync queue rethrows job failures - one error flash (banner + toast via layout).
             ContactImportService::pullResult($tenantId, (int) $mailList->id);
             $message = 'Import failed: '.$e->getMessage();
 

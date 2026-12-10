@@ -163,7 +163,7 @@ class StopKeywordService
             return;
         }
 
-        // Inbox/outbound treat ANY same-phone contact as stopped — clear every match.
+        // Inbox/outbound treat ANY same-phone contact as stopped - clear every match.
         $stoppedContacts = $contacts->filter(fn (Contact $contact): bool => $this->contactIsStopped($contact));
         if ($stoppedContacts->isEmpty()) {
             return;
@@ -214,7 +214,7 @@ class StopKeywordService
 
     /**
      * All audience rows for this conversation phone (across mail lists).
-     * Inbox stopped checks scan every same-phone contact — START/STOP must too.
+     * Inbox stopped checks scan every same-phone contact - START/STOP must too.
      *
      * @return Collection<int, Contact>
      */

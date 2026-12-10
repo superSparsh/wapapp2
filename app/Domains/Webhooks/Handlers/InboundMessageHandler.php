@@ -92,7 +92,7 @@ class InboundMessageHandler
             $parsedReply['metadata']['contextMessageId'] = $contextMessageId;
         }
         $inboundType = strtoupper((string) ($item['Type'] ?? $item['type'] ?? 'TEXT'));
-        // Only rewrite known WhatsApp/BSP notice types — leave normal chat text as-is.
+        // Only rewrite known WhatsApp/BSP notice types - leave normal chat text as-is.
         if (in_array($inboundType, ['UNSUPPORTED', 'UNKNOWN', 'SYSTEM', 'REQUEST_WELCOME', 'USER_PREFERENCES'], true)
             || \App\Domains\Inbox\Support\InboxNoticeCopy::display($parsedReply['body']) !== trim((string) $parsedReply['body'])
         ) {
@@ -474,7 +474,7 @@ class InboundMessageHandler
         if (is_array($nfmReply)) {
             $nfmBody = trim((string) ($nfmReply['body'] ?? ''));
             $nfmName = trim((string) ($nfmReply['name'] ?? ''));
-            // WhatsApp often sends body "Sent" for Flow submits — use a clearer inbox label.
+            // WhatsApp often sends body "Sent" for Flow submits - use a clearer inbox label.
             if ($nfmBody === '' || strcasecmp($nfmBody, 'Sent') === 0) {
                 $nfmBody = $nfmName !== '' ? 'Form submitted: '.$nfmName : 'Form submitted';
             }
@@ -685,7 +685,7 @@ class InboundMessageHandler
 
     /**
      * True when the webhook item (Cloud API style) carries an interactive reply payload
-     * outside of the Message string — e.g. item.interactive.nfm_reply.
+     * outside of the Message string - e.g. item.interactive.nfm_reply.
      *
      * @param  array<string, mixed>  $item
      */
@@ -844,7 +844,7 @@ class InboundMessageHandler
             return;
         }
 
-        // Ensure lifetime local copy — if sync did not land media_path, retry async
+        // Ensure lifetime local copy - if sync did not land media_path, retry async
         // (unless we already marked a permanent CDN failure).
         $message->refresh();
         $metadata = is_array($message->metadata) ? $message->metadata : [];

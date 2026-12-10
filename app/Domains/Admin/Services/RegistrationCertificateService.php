@@ -74,7 +74,7 @@ class RegistrationCertificateService
             }
 
             return $fail(
-                'This does not look like a GST or Udyam MSME certificate. Only those two documents are accepted — we can’t onboard you with other PDFs.'
+                'This does not look like a GST or Udyam MSME certificate. Only those two documents are accepted - we can’t onboard you with other PDFs.'
             );
         }
 
@@ -122,7 +122,7 @@ class RegistrationCertificateService
         $businessName = trim($businessName, " \t\n\r\0\x0B:-");
         if ($businessName === '' || Str::length($businessName) < 2) {
             return $fail(
-                'We could not read the business / legal name from this certificate. Upload a clearer GST or Udyam PDF — we can’t onboard you without it.'
+                'We could not read the business / legal name from this certificate. Upload a clearer GST or Udyam PDF - we can’t onboard you without it.'
             );
         }
 

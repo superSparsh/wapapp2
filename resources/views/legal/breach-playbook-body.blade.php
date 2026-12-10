@@ -2,7 +2,7 @@
     <h2 class="text-lg font-semibold text-text-primary">0. Document control</h2>
     <ul class="list-disc space-y-1 pl-5">
       <li>Version: <strong class="font-semibold text-text-primary">{{ $breachPlaybookVersion }}</strong></li>
-      <li>Owner: <strong class="font-semibold text-text-primary">{{ $breachOwnerName }}</strong> — <a href="mailto:{{ $breachOwnerEmail }}" class="font-semibold text-primary-2 underline">{{ $breachOwnerEmail }}</a></li>
+      <li>Owner: <strong class="font-semibold text-text-primary">{{ $breachOwnerName }}</strong> - <a href="mailto:{{ $breachOwnerEmail }}" class="font-semibold text-primary-2 underline">{{ $breachOwnerEmail }}</a></li>
       <li>Escalation: <a href="mailto:{{ $breachEscalationEmail }}" class="font-semibold text-primary-2 underline">{{ $breachEscalationEmail }}</a></li>
       <li>Audience: leadership, engineering on-call, support, and legal counsel only. Not a public customer page.</li>
     </ul>
@@ -18,7 +18,7 @@
       <li>vendor / BSP incidents (e.g. Alibaba CAMS, Meta, hosting, email) that may affect our customers’ personal data;</li>
       <li>ransomware, insider misuse, or lost devices with production access.</li>
     </ul>
-    <p>If unsure, open an incident and escalate — do not wait for perfect confirmation.</p>
+    <p>If unsure, open an incident and escalate - do not wait for perfect confirmation.</p>
   </section>
 
   <section class="space-y-2">
@@ -87,11 +87,11 @@
   <section class="space-y-2">
     <h2 class="text-lg font-semibold text-text-primary">5. Response timeline</h2>
     <ul class="list-disc space-y-2 pl-5">
-      <li><strong class="font-semibold text-text-primary">0–1 hour — Contain &amp; record.</strong> Revoke compromised keys/sessions, rotate secrets, isolate affected hosts, preserve logs (do not wipe evidence), start timeline (UTC + IST).</li>
-      <li><strong class="font-semibold text-text-primary">1–6 hours — Scope.</strong> What data categories? Which tenants / users? Approximate volume? Attack vector? Still ongoing?</li>
-      <li><strong class="font-semibold text-text-primary">Within {{ $breachBoardHours }} hours — Board report.</strong> Complete Section 7 template; Legal reviews; send / file as counsel directs. Keep proof of submission.</li>
-      <li><strong class="font-semibold text-text-primary">Same window — Affected parties.</strong> Notify impacted tenants / Data Principals with facts, likely consequences, and steps they should take (password reset, review inbox, etc.).</li>
-      <li><strong class="font-semibold text-text-primary">After containment — Remediate &amp; learn.</strong> Root cause, patch, access review, post-incident note, schedule a rehearsal within 12 months.</li>
+      <li><strong class="font-semibold text-text-primary">0–1 hour - Contain &amp; record.</strong> Revoke compromised keys/sessions, rotate secrets, isolate affected hosts, preserve logs (do not wipe evidence), start timeline (UTC + IST).</li>
+      <li><strong class="font-semibold text-text-primary">1–6 hours - Scope.</strong> What data categories? Which tenants / users? Approximate volume? Attack vector? Still ongoing?</li>
+      <li><strong class="font-semibold text-text-primary">Within {{ $breachBoardHours }} hours - Board report.</strong> Complete Section 7 template; Legal reviews; send / file as counsel directs. Keep proof of submission.</li>
+      <li><strong class="font-semibold text-text-primary">Same window - Affected parties.</strong> Notify impacted tenants / Data Principals with facts, likely consequences, and steps they should take (password reset, review inbox, etc.).</li>
+      <li><strong class="font-semibold text-text-primary">After containment - Remediate &amp; learn.</strong> Root cause, patch, access review, post-incident note, schedule a rehearsal within 12 months.</li>
     </ul>
   </section>
 
@@ -110,11 +110,11 @@
 
   <section class="space-y-2">
     <h2 class="text-lg font-semibold text-text-primary">7. {{ $breachBoardHours }}-hour Data Protection Board report template</h2>
-    <p>Copy into a secure doc when an incident is declared. Fill every field; mark “Unknown — investigating” rather than leaving blank.</p>
+    <p>Copy into a secure doc when an incident is declared. Fill every field; mark “Unknown - investigating” rather than leaving blank.</p>
     <div class="space-y-3 rounded-xl border border-border-light bg-surface p-4 text-sm">
       <p><strong class="font-semibold text-text-primary">A. Reporter</strong><br>Organisation: {{ $companyName }} ({{ $productName }})<br>Location: {{ $companyLocation }}<br>Contact: {{ $breachOwnerName }} / {{ $breachOwnerEmail }} / {{ $grievanceEmail }}</p>
       <p><strong class="font-semibold text-text-primary">B. Awareness</strong><br>Date/time we became aware (IST + UTC): _______________<br>How discovered: _______________</p>
-      <p><strong class="font-semibold text-text-primary">C. Nature of the breach</strong><br>Description: _______________<br>Systems involved: _______________<br>Still ongoing? Yes / No — containment status: _______________</p>
+      <p><strong class="font-semibold text-text-primary">C. Nature of the breach</strong><br>Description: _______________<br>Systems involved: _______________<br>Still ongoing? Yes / No - containment status: _______________</p>
       <p><strong class="font-semibold text-text-primary">D. Personal data affected</strong><br>Categories: _______________<br>Approximate number of Data Principals: _______________<br>Whether children’s data involved: Yes / No / Unknown<br>Cross-border / {{ $processingRegion }} / vendor involvement: _______________</p>
       <p><strong class="font-semibold text-text-primary">E. Likely consequences</strong><br>Identity theft / fraud / spam / confidentiality harm / other: _______________</p>
       <p><strong class="font-semibold text-text-primary">F. Measures taken / proposed</strong><br>Containment: _______________<br>Notification to affected persons / tenants: _______________<br>Prevention of recurrence: _______________</p>

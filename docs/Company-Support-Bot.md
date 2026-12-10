@@ -1,12 +1,12 @@
 # WapApp company support bot (Inbox handoff)
 
-Internal runbook for the Tittu/WapApp **own** WhatsApp support number — not a multi-tenant product feature.
+Internal runbook for the Tittu/WapApp **own** WhatsApp support number - not a multi-tenant product feature.
 
 Stack:
 
-1. **Chatbot flow** — welcome menu, FAQ branches, Talk to agent
-2. **Support AiBot + Knowledge Base (Chroma)** — free-text answers
-3. **`handoff_to_inbox`** — real human queue in WapApp Inbox
+1. **Chatbot flow** - welcome menu, FAQ branches, Talk to agent
+2. **Support AiBot + Knowledge Base (Chroma)** - free-text answers
+3. **`handoff_to_inbox`** - real human queue in WapApp Inbox
 
 Later: swap `SupportEscalationChannel` binding from Inbox → Tittu Support tickets.
 
@@ -24,7 +24,7 @@ On the **support tenant** (the account that owns the support WhatsApp Number):
 
 After handoff, `SupportHandoffService` sets `response_type=human_response`, clears `active_ai_bot_id`, completes active chatbot states, and sends the confirmation WhatsApp text.
 
-**Inbox AI off / handoff Human wins even if global auto is On** — that chat will not get AI replies until someone turns AI back on for it.
+**Inbox AI off / handoff Human wins even if global auto is On** - that chat will not get AI replies until someone turns AI back on for it.
 
 ---
 
@@ -78,8 +78,8 @@ Registered in `config/chatbot.php` → `function_registry.handoff_to_inbox`.
 
 Defaults in `config/support.php` (env overrides):
 
-- `SUPPORT_HANDOFF_MESSAGE` — first handoff  
-- `SUPPORT_HANDOFF_ALREADY_QUEUED_MESSAGE` — user asks again while already queued  
+- `SUPPORT_HANDOFF_MESSAGE` - first handoff  
+- `SUPPORT_HANDOFF_ALREADY_QUEUED_MESSAGE` - user asks again while already queued  
 
 Fast path: trigger **`support`** → ask for the issue → short AI reply → Yes / Chat with agent / More options (menu only if needed). No YouTube links. Editable copy lives on **Welcome Message** text nodes.
 

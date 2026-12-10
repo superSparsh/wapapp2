@@ -137,7 +137,7 @@
                   </p>
                 @elseif ($integration->adminWhatsAppNumber() === '')
                   <p class="rounded-lg bg-yellow-50 px-3 py-2 text-xs text-yellow-800 pl-6">
-                    WhatsApp is ON, but admin number is empty — only the guest number will get messages.
+                    WhatsApp is ON, but admin number is empty - only the guest number will get messages.
                   </p>
                 @endif
                 <label class="flex items-center gap-2 text-sm font-medium text-text-primary">
@@ -230,7 +230,7 @@
               <div class="mb-4 rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
                 WhatsApp notifications are <strong>OFF</strong>. Enable them under
                 <a href="{{ route('integration.google-calendar', ['tab' => 'notifications']) }}" class="font-semibold underline">Notifications</a>
-                and click Save — otherwise no WhatsApp will be sent for this meeting.
+                and click Save - otherwise no WhatsApp will be sent for this meeting.
               </div>
             @endif
             <form method="POST" action="{{ route('integration.google-calendar.create-meeting') }}">
@@ -417,7 +417,7 @@
                   @php $logStatus = $log->status?->value ?? (string) $log->status; @endphp
                   <tr class="border-b border-border bg-elevated">
                     <td class="p-2 capitalize">{{ $log->recipient_type }}</td>
-                    <td class="p-2">{{ $log->recipient_number ?? '—' }}</td>
+                    <td class="p-2">{{ $log->recipient_number ?? '-' }}</td>
                     <td class="p-2">{{ $log->event_name }} <span class="text-xs text-text-muted">({{ $log->event_type }})</span></td>
                     <td class="p-2">
                       <span @class([
@@ -430,7 +430,7 @@
                         {{ ucfirst($logStatus) }}
                       </span>
                     </td>
-                    <td class="p-2 text-xs text-text-muted">{{ $log->error_message ?? '—' }}</td>
+                    <td class="p-2 text-xs text-text-muted">{{ $log->error_message ?? '-' }}</td>
                     <td class="p-2 whitespace-nowrap">{{ $log->sent_at?->format('M d, Y H:i') ?? '-' }}</td>
                     <td class="p-2">
                       @if ($logStatus === 'failed')
@@ -450,7 +450,7 @@
                           </button>
                         </form>
                       @else
-                        <span class="text-xs text-text-muted">—</span>
+                        <span class="text-xs text-text-muted">-</span>
                       @endif
                     </td>
                   </tr>

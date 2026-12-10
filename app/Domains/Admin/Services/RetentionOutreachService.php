@@ -102,7 +102,7 @@ class RetentionOutreachService
         $customerSubject = $daysLeft === null
             ? 'Plan renewal reminder'
             : ($daysLeft <= 0
-                ? 'Your plan has expired — renew to continue'
+                ? 'Your plan has expired - renew to continue'
                 : "Your plan expires in {$daysLeft} day(s)");
 
         if ($customerEmail !== '') {

@@ -75,7 +75,7 @@ class FcmClient
             $payload = [
                 'message' => [
                     'token' => $token,
-                    // Real message only (contact + body) — never "You have a new message".
+                    // Real message only (contact + body) - never "You have a new message".
                     'notification' => [
                         'title' => $title,
                         'body' => $body,

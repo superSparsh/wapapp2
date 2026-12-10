@@ -78,8 +78,7 @@
     <div class="container">
         <div class="header">
             <img src="{{ $logoUrl ?? \App\Domains\Alerts\Support\EmailBrandAssets::logoPublicUrl() }}" alt="WapApp">
-            <h1>WapApp</h1>
-            <p>A quick check-in from our team</p>
+            <h1>Just checking in</h1>
         </div>
 
         <div class="content">
@@ -87,7 +86,7 @@
 
             <p>We hope you are doing well. We noticed that your WapApp account has been quiet lately, and we wanted to check in.</p>
 
-            <p>If you are facing any difficulty using the platform — or simply need a walkthrough to get started again — our team is happy to help on a short call.</p>
+            <p>If you are facing any difficulty using the platform - or simply need a walkthrough to get started again - our team is happy to help on a short call.</p>
 
             <div class="cta-wrap">
                 <a href="{{ $scheduleUrl }}" class="button" target="_blank" rel="noopener noreferrer">Schedule a 25-min call</a>

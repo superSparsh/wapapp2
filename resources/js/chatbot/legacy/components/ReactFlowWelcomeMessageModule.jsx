@@ -466,7 +466,7 @@ const ReactFlowWelcomeMessageModule = ({
                   style={{ marginBottom: 16 }}
                 >
                   {/* Template = WhatsApp message to send. Keyword = what the
-                      customer must type to start the bot — still required. */}
+                      customer must type to start the bot - still required. */}
                   <Form.Item
                     name="triggerKeyword"
                     label="Trigger Keyword"

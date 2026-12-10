@@ -14,7 +14,7 @@
           Import chatbot flow
         </h2>
         <p class="mt-1 text-sm text-text-muted">
-          Upload a JSON export from this builder. Nodes will replace the current canvas — then click Save Flow.
+          Upload a JSON export from this builder. Nodes will replace the current canvas - then click Save Flow.
         </p>
       </div>
       <button type="button" data-modal-close aria-label="Close" class="flex size-6 shrink-0 items-center justify-center rounded hover:bg-muted-surface">

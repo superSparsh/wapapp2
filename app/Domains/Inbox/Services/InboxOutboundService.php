@@ -486,7 +486,7 @@ class InboxOutboundService
         }
 
         // Legacy parity: low wallet blocks free-form, but templates / opt-in / payment still go out.
-        // Partner API templates are an exception — block when wallet is empty/negative.
+        // Partner API templates are an exception - block when wallet is empty/negative.
         $walletSource = strtolower((string) (($metadata ?? [])['wallet_source'] ?? ''));
         $isApiSend = $walletSource === 'api' || (bool) (($metadata ?? [])['api_send'] ?? false);
 

@@ -98,7 +98,7 @@
 
     function setBookingLoading(loading) {
       isSubmitting = loading;
-      // Keep field values submittable — only lock the button + show overlay.
+      // Keep field values submittable - only lock the button + show overlay.
       bookBtn.disabled = loading || !startInput.value;
       bookBtnLabel.textContent = loading ? 'Booking…' : 'Book Meeting';
       bookBtnSpinner.classList.toggle('hidden', !loading);

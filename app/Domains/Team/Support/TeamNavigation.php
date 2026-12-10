@@ -45,7 +45,7 @@ final class TeamNavigation
 
         return array_values(array_filter(array_map(
             function (array $item) use ($member, $routePermissions): ?array {
-                // Account / profile is owner-only — never show to team members.
+                // Account / profile is owner-only - never show to team members.
                 if (strcasecmp((string) ($item['label'] ?? ''), 'Account') === 0
                     || str_starts_with((string) ($item['route'] ?? ''), 'profile.')) {
                     return null;

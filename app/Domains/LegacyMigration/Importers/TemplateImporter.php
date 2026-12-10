@@ -256,7 +256,7 @@ final class TemplateImporter implements LegacyImporter
                 is_array($payload['carousel'] ?? null) ? $payload['carousel'] : [],
                 [
                     'enabled' => true,
-                    // Intro text above cards — same as template body in legacy.
+                    // Intro text above cards - same as template body in legacy.
                     'body' => $body,
                     'cards' => $cards,
                 ],

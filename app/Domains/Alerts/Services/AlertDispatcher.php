@@ -107,7 +107,7 @@ class AlertDispatcher
             ? 'Your plan expires today'
             : "Your plan expires in {$daysLeft} day(s)";
 
-        // NOT Business Alerts — always owner + admin (legacy billing mail parity).
+        // NOT Business Alerts - always owner + admin (legacy billing mail parity).
         // Sync so a stuck queue cannot drop these.
         if (filled($user?->email)) {
             $this->alerts->notifyEmails(
@@ -287,7 +287,7 @@ class AlertDispatcher
     }
 
     /**
-     * Phone quality / tier change mails — NOT Business Alerts.
+     * Phone quality / tier change mails - NOT Business Alerts.
      * Legacy: customer mail to owner + separate admin mail, on every quality/tier change.
      */
     public function phoneQualityChanged(WhatsappLine $line, ?string $oldQuality, ?string $oldTier): void
@@ -376,7 +376,7 @@ class AlertDispatcher
             default => 'Customer readiness: submitted',
         };
 
-        // GST / MSME PDF goes only to admin — not to the customer copy.
+        // GST / MSME PDF goes only to admin - not to the customer copy.
         $adminAttachments = $this->readinessCertificateAttachments($submission);
 
         $this->platform->notifyAdmins(
@@ -631,7 +631,7 @@ class AlertDispatcher
             })
             ->where(function ($query) use ($configured, $isUuid): void {
                 if ($isUuid) {
-                    // Local template uuid (Templates page) — pin exact row.
+                    // Local template uuid (Templates page) - pin exact row.
                     $query->where('uuid', $configured);
 
                     return;
@@ -729,8 +729,8 @@ class AlertDispatcher
             'https://calendly.com/tekpro-connect/25min',
         );
 
-        // Same body for every underuse segment — keep subject common.
-        $subject = 'Checking in from WapApp — we are here to help';
+        // Same body for every underuse segment - keep subject common.
+        $subject = 'Checking in from WapApp - we are here to help';
 
         $this->alerts->notifyEmails(
             $emails,

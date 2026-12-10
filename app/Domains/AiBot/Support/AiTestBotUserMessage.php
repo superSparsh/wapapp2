@@ -10,7 +10,7 @@ namespace App\Domains\AiBot\Support;
  */
 final class AiTestBotUserMessage
 {
-    public const PROVIDER_UNAVAILABLE = 'AI providers are exhausted right now and cooling down. Please try again in a little while — we\'ll get back to you shortly.';
+    public const PROVIDER_UNAVAILABLE = 'AI providers are exhausted right now and cooling down. Please try again in a little while - we\'ll get back to you shortly.';
 
     public static function isProviderUnavailable(string $raw): bool
     {

@@ -57,7 +57,7 @@ class InteractiveMessageProcessor extends AbstractNodeProcessor
             $previewBody = (string) ($content['body']['text'] ?? '[Interactive message]');
             $this->sendInteractive($conversation, $content, $previewBody, $state, $node);
 
-            // CTA URL clicks open a link only — WhatsApp never sends a reply.
+            // CTA URL clicks open a link only - WhatsApp never sends a reply.
             // Auto-advance so the connected next node runs immediately (existing flows too).
             if ($this->shouldAutoContinueWithoutReply($interactiveType, $content)) {
                 return $this->continueToNextNode($node, $state);

@@ -202,7 +202,7 @@ class OnboardingService
                 if ($line && ! $line->isPlaceholder()) {
                     $this->lineProfileService->syncFromProvider($line);
                 } else {
-                    // No real line yet — sync by CustSpace so CAMS phones become WhatsappLine rows
+                    // No real line yet - sync by CustSpace so CAMS phones become WhatsappLine rows
                     // without creating a "pending…" placeholder number.
                     $this->lineProfileService->syncCustSpace($wabaId, $custSpaceId, $phoneNumberId);
                 }

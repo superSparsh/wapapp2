@@ -108,7 +108,7 @@ class AiInboundReplyService
 
         $globalAuto = AiSetting::getBool('ai_auto_response_enabled', false);
 
-        // Inbox / handoff "AI off" is authoritative — even when tenant global auto is on.
+        // Inbox / handoff "AI off" is authoritative - even when tenant global auto is on.
         // New chats already start as ai_response when global auto is enabled.
         if ($conversation->response_type === ConversationResponseType::Human) {
             return false;

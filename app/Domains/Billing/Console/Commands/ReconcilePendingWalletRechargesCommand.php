@@ -17,7 +17,7 @@ use Throwable;
 
 /**
  * Backup for browser verify-payment misses (UPI/QR/tab close).
- * Only heals wallet_recharge orders created after the configured cutoff —
+ * Only heals wallet_recharge orders created after the configured cutoff -
  * older stuck "created" rows are left alone for manual review.
  */
 class ReconcilePendingWalletRechargesCommand extends Command

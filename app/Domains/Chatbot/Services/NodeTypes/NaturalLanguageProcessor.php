@@ -77,7 +77,7 @@ class NaturalLanguageProcessor extends AbstractNodeProcessor
                 }
 
                 if ($hasLineBots) {
-                    // Dedicated bots exist for this number — never fall back to other/legacy bots.
+                    // Dedicated bots exist for this number - never fall back to other/legacy bots.
                     $query->where('whatsapp_line_id', $lineId);
                 } else {
                     $query->where(function ($q) use ($lineId): void {

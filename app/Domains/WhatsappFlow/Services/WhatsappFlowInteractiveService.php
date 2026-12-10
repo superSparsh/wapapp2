@@ -70,7 +70,7 @@ class WhatsappFlowInteractiveService
                     'flow_cta' => $flowCta,
                     'flow_action' => 'navigate',
                     // Meta: data is optional; if present it must be a non-empty object.
-                    // Empty {} / [] triggers (#131009) dynamic_object error — omit when unused.
+                    // Empty {} / [] triggers (#131009) dynamic_object error - omit when unused.
                     'flow_action_payload' => [
                         'screen' => $firstScreen,
                     ],

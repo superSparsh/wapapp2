@@ -17,11 +17,11 @@
     <h2 class="text-lg font-semibold text-text-primary">2. Personal data we process</h2>
     <p>Depending on how you use {{ $productName }}, we may process:</p>
     <ul class="list-disc space-y-1 pl-5">
-      <li><span class="font-medium text-text-primary">Account data</span> — name, work email, phone, business details, billing and subscription information.</li>
-      <li><span class="font-medium text-text-primary">Workspace data</span> — team members, roles, activity logs, security events (including IP and device signals where collected for security).</li>
-      <li><span class="font-medium text-text-primary">Messaging &amp; audience data</span> — WhatsApp phone numbers, contact profiles, message content and metadata, templates, chatbot / flow responses, campaign recipients, and related media you store in the product.</li>
-      <li><span class="font-medium text-text-primary">Integration data</span> — credentials and records needed to connect WhatsApp lines, payments, calendars, commerce, or other apps you enable.</li>
-      <li><span class="font-medium text-text-primary">Support &amp; grievance data</span> — tickets, emails, and correspondence you send to us.</li>
+      <li><span class="font-medium text-text-primary">Account data</span> - name, work email, phone, business details, billing and subscription information.</li>
+      <li><span class="font-medium text-text-primary">Workspace data</span> - team members, roles, activity logs, security events (including IP and device signals where collected for security).</li>
+      <li><span class="font-medium text-text-primary">Messaging &amp; audience data</span> - WhatsApp phone numbers, contact profiles, message content and metadata, templates, chatbot / flow responses, campaign recipients, and related media you store in the product.</li>
+      <li><span class="font-medium text-text-primary">Integration data</span> - credentials and records needed to connect WhatsApp lines, payments, calendars, commerce, or other apps you enable.</li>
+      <li><span class="font-medium text-text-primary">Support &amp; grievance data</span> - tickets, emails, and correspondence you send to us.</li>
     </ul>
     <p>Please avoid uploading children’s data or special categories of data unless you have a lawful basis and have configured the product accordingly.</p>
   </section>

@@ -32,7 +32,7 @@ class BusinessCustomTermsReviewMail extends Mailable
             default => 'Update on your customer terms',
         };
 
-        return new Envelope(subject: $subject.' — '.config('legal.product_name', 'WapApp'));
+        return new Envelope(subject: $subject.' - '.config('legal.product_name', 'WapApp'));
     }
 
     public function content(): Content

@@ -50,7 +50,7 @@
                 </td>
                 <td class="px-4 py-3 align-top">{{ $item->request_type->label() }}</td>
                 <td class="px-4 py-3 align-top">
-                  {{ $item->due_at?->format('d M Y') ?? '—' }}
+                  {{ $item->due_at?->format('d M Y') ?? '-' }}
                   @if ($item->due_at && $item->due_at->isPast() && ! $item->status->isTerminal())
                     <span class="mt-1 block text-xs font-semibold text-red-600">Overdue</span>
                   @endif

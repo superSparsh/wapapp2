@@ -143,7 +143,7 @@ class MobileInboxTest extends TestCase
                     'recent_campaigns' => ['available_campaigns', 'latest_campaign_stats'],
                 ],
             ]);
-        // Flutter casts every top-level data value with Map.from — keep only maps.
+        // Flutter casts every top-level data value with Map.from - keep only maps.
         $dataKeys = array_keys($dash->json('data'));
         sort($dataKeys);
         $this->assertSame(
@@ -283,7 +283,7 @@ class MobileInboxTest extends TestCase
             'last_message_at' => now(),
         ]);
 
-        // Remote-only metadata — opening chat must download a lifetime local copy for the app.
+        // Remote-only metadata - opening chat must download a lifetime local copy for the app.
         Message::query()->create([
             'conversation_id' => $conversation->id,
             'body' => '[AUDIO message]',
@@ -319,7 +319,7 @@ class MobileInboxTest extends TestCase
         $this->assertStringContainsString('audio/ogg', (string) ($msg['mime'] ?? $msg['media_type'] ?? ''));
         $this->assertStringNotContainsString('cdn.example.com', $msg['media_url']);
 
-        // Native players load media_url without Authorization header — query token must work.
+        // Native players load media_url without Authorization header - query token must work.
         $streamPath = parse_url($msg['media_url'], PHP_URL_PATH);
         parse_str((string) parse_url($msg['media_url'], PHP_URL_QUERY), $query);
         $this->assertNotEmpty($query['access_token'] ?? null);

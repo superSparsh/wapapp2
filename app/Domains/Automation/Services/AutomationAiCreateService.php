@@ -23,7 +23,7 @@ class AutomationAiCreateService
 {
     /**
      * Only node types that are enabled in the chatbot builder palette
-     * (and safe for AI drafts — no commented-out / unreliable nodes).
+     * (and safe for AI drafts - no commented-out / unreliable nodes).
      */
     private const ALLOWED_CHATBOT_NODE_TYPES = [
         'welcomeMessage',
@@ -241,7 +241,7 @@ class AutomationAiCreateService
 
         return <<<PROMPT
 You are an expert WhatsApp chatbot designer for Indian businesses.
-Your job: turn the customer's description into a ready-to-edit chatbot draft that feels custom-built for THEIR use case — so they feel satisfied when they open the canvas.
+Your job: turn the customer's description into a ready-to-edit chatbot draft that feels custom-built for THEIR use case - so they feel satisfied when they open the canvas.
 
 Return ONLY valid JSON (no markdown, no code fences) with keys:
 - name: short title matching the use case (max 60 chars)
@@ -260,12 +260,12 @@ Follow the customer's description EXACTLY for welcome copy, menu labels, questio
 - End each useful path with a clear next step (thank you / team will contact / how to continue).
 
 Use ONLY these enabled builder node types (never typingIndicator or dateTimeCondition):
-1) welcomeMessage — data: {label, messageType:"text", triggerKeyword, welcomeMessage}
+1) welcomeMessage - data: {label, messageType:"text", triggerKeyword, welcomeMessage}
    - One entry node with triggerKeyword (e.g. hi). All other welcomeMessage nodes use triggerKeyword "".
    - Use the customer's welcome intent in welcomeMessage; keep the wording in English.
-2) delay — data: {label, delaySeconds} (3-20) optional
-3) waitForResponse — data: {label, variableName} — use when collecting free text (name, email, phone, requirement)
-4) interactiveMessage — EITHER buttons OR list:
+2) delay - data: {label, delaySeconds} (3-20) optional
+3) waitForResponse - data: {label, variableName} - use when collecting free text (name, email, phone, requirement)
+4) interactiveMessage - EITHER buttons OR list:
    - interactiveType "button" when there are 1-3 choices. data: {label, interactiveType:"button", bodyText, buttons:[{id,title}]}
      Edge sourceHandle MUST be "button-0", "button-1", "button-2" (index order of buttons array).
    - interactiveType "list" when there are 4+ choices (WhatsApp button limit is 3). data: {
@@ -273,9 +273,9 @@ Use ONLY these enabled builder node types (never typingIndicator or dateTimeCond
        sections:[{title:"Options", rows:[{id,title,description}]}]
      }
      Edge sourceHandle MUST be "interactive-0-0", "interactive-0-1", ... matching row order.
-5) templateMessage — only if it clearly fits; {$templateRule}
+5) templateMessage - only if it clearly fits; {$templateRule}
    - Quick-reply edges use "reply-0", "reply-1", ...
-6) jumpToStep — data: {label, targetNodeId} to return to main menu when asked
+6) jumpToStep - data: {label, targetNodeId} to return to main menu when asked
 
 Structure:
 - Implement EVERY branch the customer described (services, quote, talk to team, back/main menu, etc.).
@@ -303,7 +303,7 @@ PROMPT;
     {
         $parts = [
             "Build a {$label} draft from this customer description.",
-            'Make it feel tailored to this exact request — not a generic template.',
+            'Make it feel tailored to this exact request - not a generic template.',
             'All customer-facing messages and labels must be in English only.',
             '',
             'CUSTOMER DESCRIPTION:',
@@ -327,7 +327,7 @@ PROMPT;
     private function dripSystemPrompt(array $templates): string
     {
         $templateRule = $templates === []
-            ? 'No approved templates are available. Do NOT create templateMessage nodes — use welcomeMessage text steps instead.'
+            ? 'No approved templates are available. Do NOT create templateMessage nodes - use welcomeMessage text steps instead.'
             : 'You MAY use templateMessage only with templateId / exact name / code from the provided approved template list. If the customer names a template in the prompt, prefer that matching approved template.';
 
         return <<<PROMPT
@@ -340,9 +340,9 @@ Return ONLY valid JSON (no markdown) with keys:
 Language: ALL message copy in English only.
 
 Allowed node types ONLY:
-1) welcomeMessage — data: {label, messageType:"text", welcomeMessage, triggerKeyword:""}
-2) delay — data: {label, delay_seconds} (use seconds; e.g. 3600=1 hour, 86400=1 day)
-3) templateMessage — data: {label, messageType:"template", templateId, templateCode, template_name}
+1) welcomeMessage - data: {label, messageType:"text", welcomeMessage, triggerKeyword:""}
+2) delay - data: {label, delay_seconds} (use seconds; e.g. 3600=1 hour, 86400=1 day)
+3) templateMessage - data: {label, messageType:"template", templateId, templateCode, template_name}
    - {$templateRule}
    - Never invent a template name that is not in the approved list.
 
@@ -416,7 +416,7 @@ PROMPT;
                 ['role' => 'system', 'content' => $this->chatbotSystemPrompt($templates)],
                 ['role' => 'user', 'content' => implode("\n", [
                     'Your previous answer missed a usable flow.graph.nodes array.',
-                    'Return ONLY JSON with keys name, summary, flow — and flow MUST include nodes + edges.',
+                    'Return ONLY JSON with keys name, summary, flow - and flow MUST include nodes + edges.',
                     'Name: '.$hintName,
                     'Summary: '.$hintSummary,
                     '',
@@ -582,7 +582,7 @@ PROMPT;
                     'label' => 'Quote start',
                     'messageType' => 'text',
                     'triggerKeyword' => '',
-                    'welcomeMessage' => 'Sure — I can help with a price quote. Please share your full name.',
+                    'welcomeMessage' => 'Sure - I can help with a price quote. Please share your full name.',
                 ],
             ],
             [
@@ -937,7 +937,7 @@ PROMPT;
             $graph = $this->sanitizeChatbotFlow($fallback, $templatesById) ?? $fallback;
         }
 
-        // Keep draft — do not auto-enable after AI create.
+        // Keep draft - do not auto-enable after AI create.
         $this->chatbotFlowService->saveDraftFlowData($flow, $graph);
 
         return [
@@ -1035,7 +1035,7 @@ PROMPT;
 
             $type = $this->normalizeNodeType((string) ($rawNode['type'] ?? ''));
             if ($type === 'interactiveMessage' || $type === 'waitForResponse' || $type === 'jumpToStep') {
-                // Drip is a sequence module — convert chatbot-y nodes into plain messages.
+                // Drip is a sequence module - convert chatbot-y nodes into plain messages.
                 $type = 'welcomeMessage';
             }
             if ($type === 'typingIndicator') {
@@ -1142,7 +1142,7 @@ PROMPT;
     private function promptAwareDripFlow(string $name, string $summary): array
     {
         $intro = $this->clip(
-            $summary !== '' ? $summary : ('Welcome to '.$name.'. Thanks for joining — helpful updates are on the way.'),
+            $summary !== '' ? $summary : ('Welcome to '.$name.'. Thanks for joining - helpful updates are on the way.'),
             900
         );
         $followUp = 'Quick follow-up from '.$name.': if you need help, reply to this chat and our team will assist you.';
@@ -1473,7 +1473,7 @@ PROMPT;
             }
             $target = trim((string) ($node['data']['targetNodeId'] ?? ''));
             if ($target === '' || ! isset($ids[$target]) || $target === $node['id']) {
-                // Drop invalid jumps — they break the canvas.
+                // Drop invalid jumps - they break the canvas.
                 unset($nodes[$i], $ids[$node['id']]);
             }
         }
@@ -2202,7 +2202,7 @@ PROMPT;
             $buttons[] = ['id' => $id, 'title' => $title];
         }
 
-        // WhatsApp allows max 3 reply buttons — promote extras to a list.
+        // WhatsApp allows max 3 reply buttons - promote extras to a list.
         $useList = $requestedType === 'list' || count($buttons) > 3 || count($rows) > 3;
         if ($useList) {
             if ($rows === [] && $buttons !== []) {
@@ -2264,11 +2264,11 @@ PROMPT;
     private function fallbackChatbotFlow(string $name, string $summary, array $templatesById): array
     {
         $brief = trim($summary) !== '' ? $summary : $name;
-        $welcome = "Hi! Thanks for messaging us about {$brief}.\n\nI'm here to help — pick an option below.";
+        $welcome = "Hi! Thanks for messaging us about {$brief}.\n\nI'm here to help - pick an option below.";
         $infoCopy = "Quick info about {$brief}:\n\nTell us what you need and we'll guide you. Reply hi anytime to reopen this menu.";
         $helpAsk = "Please share a few details about what you need regarding {$brief}.";
-        $helpThanks = 'Thanks — we received your details. Our team will follow up shortly.';
-        $agentCopy = 'Sure — please type your question and a teammate will assist you.';
+        $helpThanks = 'Thanks - we received your details. Our team will follow up shortly.';
+        $agentCopy = 'Sure - please type your question and a teammate will assist you.';
 
         $nodes = [
             [

@@ -32,7 +32,7 @@ class AiTestBotUserMessageTest extends TestCase
 
     public function test_parses_human_cooldown_text(): void
     {
-        $raw = 'all_providers_exhausted — try again in 45 seconds';
+        $raw = 'all_providers_exhausted - try again in 45 seconds';
 
         $this->assertSame(45, AiTestBotUserMessage::extractCooldownSeconds($raw));
         $this->assertStringContainsString('45 seconds', (string) AiTestBotUserMessage::forTestBot($raw));

@@ -1,4 +1,4 @@
-# Upload directory only — serve files, never execute scripts.
+# Upload directory only - serve files, never execute scripts.
 # Applies to /storage/* via the public/storage → storage/app/public symlink.
 
 Options -ExecCGI -Indexes

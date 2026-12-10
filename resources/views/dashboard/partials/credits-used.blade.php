@@ -123,7 +123,7 @@
       >
         <x-slot name="info">
           <p class="font-semibold text-text-primary">Service</p>
-          <p>Normal chat replies after a customer messages or calls you. For 24 hours you can reply freely — no template needed.</p>
+          <p>Normal chat replies after a customer messages or calls you. For 24 hours you can reply freely - no template needed.</p>
           <p class="text-text-muted">After that window closes, use a template (marketing or utility) to message them again.</p>
         </x-slot>
       </x-ui.credit-stat-card>

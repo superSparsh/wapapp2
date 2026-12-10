@@ -2336,7 +2336,7 @@ class ChatbotInteractiveFlowTest extends TestCase
             'metadata' => [
                 'interactive_reply_id' => 'ninek',
                 'interactive_reply_type' => 'list_reply',
-                // No context_message_id — list replies often omit it.
+                // No context_message_id - list replies often omit it.
             ],
         ]));
 

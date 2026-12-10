@@ -670,7 +670,7 @@ function initInboxMessageMenu() {
     const openMenu = () => {
         menu.classList.remove('hidden');
         positionMenu();
-        // Re-measure after paint — first open can have offsetHeight 0 while still hidden-transitioning.
+        // Re-measure after paint - first open can have offsetHeight 0 while still hidden-transitioning.
         requestAnimationFrame(positionMenu);
         toggle.setAttribute('aria-expanded', 'true');
     };
@@ -1537,7 +1537,7 @@ function upsertThreadRow(thread, { notify = true, bump = false } = {}) {
         rememberThreadUnread(thread, { notify });
     }
 
-    // Do NOT call maybeRefreshOpenChat here — poll/upsert was reloading the open
+    // Do NOT call maybeRefreshOpenChat here - poll/upsert was reloading the open
     // chat and jumping the message panel. Open chat has its own message poll.
 
     return row;
@@ -2530,7 +2530,7 @@ function initInboxRealtime() {
     let threadsTotal = null;
     // Once the user clicks Load more, poll must never reset the cursor back to page 1.
     let hasLoadedOlderPages = false;
-    // In-memory cursor — dataset alone was easy to lose across rebuilds.
+    // In-memory cursor - dataset alone was easy to lose across rebuilds.
     let threadsCursor = String(root.dataset.threadsCursor || '').trim();
     let threadsHasMore = root.dataset.threadsHasMore === '1';
 
@@ -2684,7 +2684,7 @@ function initInboxRealtime() {
         }
     };
 
-    // Manual only — one page per button click. No scroll / auto-fill loading.
+    // Manual only - one page per button click. No scroll / auto-fill loading.
     const loadMoreThreads = async () => {
         if (!threadsHasMore || !threadsCursor || loadingMoreThreads) {
             syncThreadsLoadMoreButton();
@@ -5309,7 +5309,7 @@ function initInboxExportModal() {
             return;
         }
 
-        // Build a clean query — do not inherit unrelated inbox URL filters.
+        // Build a clean query - do not inherit unrelated inbox URL filters.
         const params = new URLSearchParams();
         params.set('from', from);
         params.set('to', to);
@@ -5744,7 +5744,7 @@ function initInboxFilters() {
             return;
         }
 
-        // Themed select menus portal to document.body — keep Filters open while using them.
+        // Themed select menus portal to document.body - keep Filters open while using them.
         if (
             dropdown.contains(target)
             || menu.contains(target)

@@ -80,7 +80,7 @@
               <x-admin.status-badge :status="$row['journey_status']" :label="$row['journey_label']" />
             </td>
             <td class="fd-table-cell p-2 align-middle text-xs text-text-subtle">{{ $row['razorpay_order_id'] }}</td>
-            <td class="fd-table-cell p-2 align-middle text-xs text-text-subtle">{{ $row['razorpay_payment_id'] ?: '—' }}</td>
+            <td class="fd-table-cell p-2 align-middle text-xs text-text-subtle">{{ $row['razorpay_payment_id'] ?: '-' }}</td>
             <td class="fd-table-cell p-2 align-middle text-sm text-text-subtle">{{ format_ist($row['created_at']) }}</td>
             <td class="w-[80px] p-2 align-middle">
               <x-ui.table-actions
@@ -227,12 +227,12 @@
           <tr class="bg-elevated">
             <td class="fd-table-cell p-2 align-middle">
               <div class="fd-table-name">{{ $row->tenant?->company_name ?: ($row->tenant?->name ?: $row->tenant_id) }}</div>
-              <div class="text-xs text-text-subtle">{{ $row->external_id ?: '—' }}</div>
+              <div class="text-xs text-text-subtle">{{ $row->external_id ?: '-' }}</div>
             </td>
             <td class="fd-table-cell p-2 align-middle text-sm font-semibold">{{ $row->currency }} {{ $row->amount }}</td>
             <td class="fd-table-cell p-2 align-middle text-sm">{{ $row->source }}</td>
             <td class="fd-table-cell p-2 align-middle"><x-admin.status-badge :status="$row->status" /></td>
-            <td class="fd-table-cell p-2 align-middle text-xs text-text-subtle">{{ $row->invoice_number ?: '—' }}</td>
+            <td class="fd-table-cell p-2 align-middle text-xs text-text-subtle">{{ $row->invoice_number ?: '-' }}</td>
             <td class="fd-table-cell p-2 align-middle text-sm text-text-subtle">{{ format_ist($row->created_at) }}</td>
             <td class="w-[80px] p-2 align-middle">
               <x-ui.table-actions

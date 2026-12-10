@@ -95,7 +95,7 @@ class ChatbotFlowEngine
         $isInteractiveReply = $this->inboundLooksLikeInteractiveReply($inboundMessage);
 
         // 2. Button/list/QR tap on a prior *chatbot-sent* message (has chatbot_* metadata).
-        // List replies often omit ContextMessageId — recent tagged outbound fallback covers that.
+        // List replies often omit ContextMessageId - recent tagged outbound fallback covers that.
         if ($isInteractiveReply) {
             $contextRouted = $this->tryContextNodeReply($conversation, $inboundMessage, $body);
             if ($contextRouted !== TriggerFireResult::NoMatch) {
@@ -435,7 +435,7 @@ class ChatbotFlowEngine
             $isFlowCompletion = true;
         }
 
-        // Flow completion is not a button/list match — continue via default / delivered / sole edge.
+        // Flow completion is not a button/list match - continue via default / delivered / sole edge.
         if ($nextNodeId === null && $isFlowCompletion && $waitingOnFlow) {
             $nextNodeId = $this->nextNodeAfterWhatsappFlow($currentNode);
             $matchedHandle = null;
@@ -1021,7 +1021,7 @@ class ChatbotFlowEngine
         $replyId = (string) (($inboundMessage->metadata['interactive_reply_id'] ?? null)
             ?: ($inboundMessage->metadata['reply_id'] ?? ''));
 
-        // Interactive only — do not scan Template outbounds here.
+        // Interactive only - do not scan Template outbounds here.
         // Inbox/Campaign template taps must reach tryTemplateEntryFromInbound instead of
         // being stolen by an older chatbot-tagged template with similar button titles.
         $outbounds = Message::query()
@@ -1468,7 +1468,7 @@ class ChatbotFlowEngine
     }
 
     /**
-     * No-button template nodes with a Next Node wire — used after outbound send.
+     * No-button template nodes with a Next Node wire - used after outbound send.
      *
      * @return array{flow: ChatbotFlow, node_map: array<string, array<string, mixed>>, node_id: string}|null
      */

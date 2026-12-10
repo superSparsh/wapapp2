@@ -153,7 +153,7 @@ class StopKeywordServiceTest extends TestCase
         $listB = MailList::factory()->create();
         $phone = '919911122233';
 
-        // Older STOP'd row on another list — Inbox still treats this as stopped.
+        // Older STOP'd row on another list - Inbox still treats this as stopped.
         $stoppedSibling = Contact::factory()->create([
             'mail_list_id' => $listA->id,
             'phone' => $phone,

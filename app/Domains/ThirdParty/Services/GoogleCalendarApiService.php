@@ -249,7 +249,7 @@ class GoogleCalendarApiService
     /**
      * Create a Google Calendar event with an attached Google Meet link.
      * Google requires conferenceDataVersion=1 on insert together with conferenceData.createRequest
-     * — creating without it and patching later often yields events with no Meet link.
+     * - creating without it and patching later often yields events with no Meet link.
      *
      * @return array<string, mixed>|null
      */
@@ -347,7 +347,7 @@ class GoogleCalendarApiService
             return $event;
         }
 
-        // Rare: insert accepted but Meet not ready yet — patch as fallback.
+        // Rare: insert accepted but Meet not ready yet - patch as fallback.
         $eventId = urlencode((string) $event['id']);
         $patchResponse = Http::withToken($token)->timeout(30)->patch(
             "https://www.googleapis.com/calendar/v3/calendars/{$calendarIdEncoded}/events/{$eventId}?conferenceDataVersion=1",
@@ -375,7 +375,7 @@ class GoogleCalendarApiService
             ]);
         }
 
-        // Event exists on Google even if Meet link is delayed — still return it.
+        // Event exists on Google even if Meet link is delayed - still return it.
         return $event;
     }
 

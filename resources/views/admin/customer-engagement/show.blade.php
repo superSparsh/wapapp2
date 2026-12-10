@@ -96,7 +96,7 @@
         @endif
         @if (in_array($segment, ['not_connected', 'active', 'waiting', 'expired'], true))
           <p class="mt-2 text-xs text-amber-700">
-            Current segment is “{{ $segmentLabel }}” — force send may still be blocked by eligibility rules.
+            Current segment is “{{ $segmentLabel }}” - force send may still be blocked by eligibility rules.
           </p>
         @endif
       </div>

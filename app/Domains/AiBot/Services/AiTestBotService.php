@@ -87,7 +87,7 @@ class AiTestBotService
                     'error' => $e->getMessage(),
                 ]);
 
-                // For Tittu, keep Test Bot informative — but never dump raw gateway JSON.
+                // For Tittu, keep Test Bot informative - but never dump raw gateway JSON.
                 if ($bot->provider === AiProvider::Tittu) {
                     return $this->testBotFailureResult($e->getMessage(), 'process_query_exception');
                 }

@@ -19,7 +19,7 @@ return [
         ),
         'already_queued_message' => env(
             'SUPPORT_HANDOFF_ALREADY_QUEUED_MESSAGE',
-            'You are already in our agent queue. Please wait — an expert typically replies within 15–30 minutes during Monday–Friday, 10:00 AM – 6:00 PM IST.',
+            'You are already in our agent queue. Please wait - an expert typically replies within 15–30 minutes during Monday–Friday, 10:00 AM – 6:00 PM IST.',
         ),
     ],
 ];

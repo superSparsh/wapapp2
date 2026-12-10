@@ -95,7 +95,7 @@ class ReplayInboundWebhookEventsCommand extends Command
 
         $this->info("Replay done: ok={$ok} fail={$fail}.");
         if ($total > $events->count()) {
-            $this->comment('More rows remain — run again with the same flags (or raise --limit).');
+            $this->comment('More rows remain - run again with the same flags (or raise --limit).');
         }
 
         return self::SUCCESS;

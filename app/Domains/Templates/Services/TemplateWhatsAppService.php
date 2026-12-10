@@ -167,7 +167,7 @@ class TemplateWhatsAppService
         $extra = ['CustSpaceId' => $line->alibaba_cust_space_id];
 
         // Legacy parity: named variable samples (body + header + buttons). Required when
-        // HEADER text/media contains $(var) — Meta rejects with "HEADER missing example".
+        // HEADER text/media contains $(var) - Meta rejects with "HEADER missing example".
         $example = $this->buildExample($template);
         if (! empty($example)) {
             $extra['Example'] = $example;

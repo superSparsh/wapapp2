@@ -38,7 +38,7 @@ class AiBotRouterService
                 return $this->chatService->processMessage($conversation, $bot, $userMessage);
             }
 
-            // Wrong-number / inactive sticky bot — clear and re-route.
+            // Wrong-number / inactive sticky bot - clear and re-route.
             $conversation->forceFill(['active_ai_bot_id' => null])->save();
         }
 

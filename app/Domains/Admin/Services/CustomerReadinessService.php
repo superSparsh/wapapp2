@@ -32,7 +32,7 @@ class CustomerReadinessService
     {
         $certificate = $this->requireCertificateExtract($request);
         $input = $this->normalizeInput($request->all());
-        // Certificate PDF is source of truth — never trust client-supplied name / number.
+        // Certificate PDF is source of truth - never trust client-supplied name / number.
         $input['business_name'] = $certificate['business_name'];
         $input['registration_number'] = $certificate['registration_number'];
         $input['docType'] = $certificate['doc_type'];
@@ -366,7 +366,7 @@ class CustomerReadinessService
         if ($existence === false) {
             return [
                 'valid' => false,
-                'message' => 'This Facebook Page is not available (missing, private, or deleted). Paste a public Page URL — we can’t onboard you with an unreachable page.',
+                'message' => 'This Facebook Page is not available (missing, private, or deleted). Paste a public Page URL - we can’t onboard you with an unreachable page.',
                 'checked_url' => $normalizedUrl,
                 'auto_verified' => false,
             ];
@@ -385,7 +385,7 @@ class CustomerReadinessService
         if ($htmlProbe === false) {
             return [
                 'valid' => false,
-                'message' => 'This Facebook Page is not available (missing, private, or deleted). Paste a public Page URL — we can’t onboard you with an unreachable page.',
+                'message' => 'This Facebook Page is not available (missing, private, or deleted). Paste a public Page URL - we can’t onboard you with an unreachable page.',
                 'checked_url' => $normalizedUrl,
                 'auto_verified' => false,
             ];
@@ -493,7 +493,7 @@ class CustomerReadinessService
             return ! empty($query['id']) ? (string) $query['id'] : null;
         }
 
-        // People sometimes paste /YourPage/about — use first segment.
+        // People sometimes paste /YourPage/about - use first segment.
         if (preg_match('/^[A-Za-z0-9.]+$/', $segments[0]) === 1) {
             return $segments[0];
         }
@@ -592,7 +592,7 @@ class CustomerReadinessService
                 return true;
             }
 
-            // Facebook often returns 400/login walls to bots — treat as inconclusive.
+            // Facebook often returns 400/login walls to bots - treat as inconclusive.
             return null;
         } catch (\Throwable) {
             return null;
@@ -804,7 +804,7 @@ class CustomerReadinessService
             $resp = $client->head($websiteUrl);
             $status = $resp->status();
 
-            // Some hosts reject HEAD — fall back to GET.
+            // Some hosts reject HEAD - fall back to GET.
             if (in_array($status, [403, 405, 501], true)) {
                 $websiteCheck['method'] = 'GET';
                 $resp = $client->get($websiteUrl);
@@ -862,7 +862,7 @@ class CustomerReadinessService
             return true;
         }
 
-        // Bot protection / method rejection — site is up, just not open to scrapers.
+        // Bot protection / method rejection - site is up, just not open to scrapers.
         return in_array($status, [401, 403, 405, 406, 429, 503], true);
     }
 

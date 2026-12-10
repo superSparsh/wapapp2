@@ -1,4 +1,4 @@
-# Upload directory only — serve flow JSON / assets, never execute scripts.
+# Upload directory only - serve flow JSON / assets, never execute scripts.
 # Covers legacy public/flows (mirrored from storage/app/public/flows).
 
 Options -ExecCGI -Indexes

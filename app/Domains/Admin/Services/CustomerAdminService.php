@@ -172,7 +172,7 @@ class CustomerAdminService
             'lines' => $ops['lines'],
             'usage' => $ops['usage'],
             'recent_wallet' => $ops['recent_wallet'],
-            // uuid is required — assign-plan / edit forms submit plan by public uuid.
+            // uuid is required - assign-plan / edit forms submit plan by public uuid.
             'plans' => Plan::query()
                 ->where('is_active', true)
                 ->orderBy('sort_order')
@@ -444,7 +444,7 @@ class CustomerAdminService
                 ]);
             }
         } catch (\Throwable) {
-            // Tenant DB may be missing during wipe / provisioning — central plan_id / valid_until is enough.
+            // Tenant DB may be missing during wipe / provisioning - central plan_id / valid_until is enough.
         } finally {
             if (tenancy()->initialized) {
                 tenancy()->end();

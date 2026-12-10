@@ -15,7 +15,7 @@
       @php
         $importErrors = $importErrors ?? session('import_errors', []);
         $importErrors = is_array($importErrors) ? $importErrors : [];
-        // Hard failures already shown once above — don't repeat the same message as a list.
+        // Hard failures already shown once above - don't repeat the same message as a list.
         $hardFail = is_string(session('error')) && str_starts_with((string) session('error'), 'Import failed:');
       @endphp
       @if (! $hardFail && $importErrors !== [])
@@ -199,7 +199,7 @@
                 } else {
                   $fieldValue = trim((string) ($fieldRaw ?? ''));
                 }
-                $fieldValue = $fieldValue !== '' ? $fieldValue : '—';
+                $fieldValue = $fieldValue !== '' ? $fieldValue : '-';
               @endphp
               <td class="fd-table-cell max-w-[180px] truncate p-2" title="{{ $fieldValue }}">
                 {{ $fieldValue }}

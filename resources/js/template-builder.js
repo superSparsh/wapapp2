@@ -943,7 +943,7 @@ function openVariableModal() {
         return;
     }
 
-    // Sticky builder column traps fixed stacking — keep modal on document.body
+    // Sticky builder column traps fixed stacking - keep modal on document.body
     // so the phone preview cannot paint above the overlay.
     if (modal.parentElement !== document.body) {
         document.body.appendChild(modal);

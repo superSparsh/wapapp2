@@ -47,7 +47,7 @@ class WalletController extends Controller
             ];
         }
 
-        // Exact legacy keys — Flutter reads current_wallet_amount['wallet_amount'].
+        // Exact legacy keys - Flutter reads current_wallet_amount['wallet_amount'].
         return response()->json([
             'current_wallet_amount' => [
                 'wallet_amount' => $amount,

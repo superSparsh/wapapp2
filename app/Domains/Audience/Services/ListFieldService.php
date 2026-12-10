@@ -273,12 +273,12 @@ class ListFieldService
     {
         $tag = (string) $field->tag;
         if ($tag === '') {
-            return '—';
+            return '-';
         }
 
         $raw = data_get($contact->custom_fields, $tag);
         if ($raw === null || $raw === '') {
-            return '—';
+            return '-';
         }
 
         if (is_array($raw)) {
@@ -287,14 +287,14 @@ class ListFieldService
                 $raw,
             ), static fn (string $item): bool => $item !== ''));
 
-            return $parts === [] ? '—' : implode(', ', $parts);
+            return $parts === [] ? '-' : implode(', ', $parts);
         }
 
         if (is_bool($raw)) {
             return $raw ? 'Yes' : 'No';
         }
 
-        return trim((string) $raw) !== '' ? trim((string) $raw) : '—';
+        return trim((string) $raw) !== '' ? trim((string) $raw) : '-';
     }
 
     private function tagExists(int $mailListId, string $tag, ?int $ignoreFieldId): bool

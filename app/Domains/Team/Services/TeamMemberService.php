@@ -35,7 +35,7 @@ class TeamMemberService
         $email = strtolower((string) $data['email']);
         $phone = PhoneNormalizer::normalize($data['phone'] ?? null);
 
-        // Soft-deleted rows still occupy unique indexes — release them before recreate.
+        // Soft-deleted rows still occupy unique indexes - release them before recreate.
         $this->releaseSoftDeletedConflicts($email, $phone);
 
         $member = TeamMember::query()->create([
@@ -133,7 +133,7 @@ class TeamMemberService
             $this->accessSyncService->remove($member);
 
             // Soft delete keeps the row; free unique email/phone so they can be reused.
-            // phone is varchar(20) — null it (unique allows multiple NULLs) instead of suffixing.
+            // phone is varchar(20) - null it (unique allows multiple NULLs) instead of suffixing.
             $member->forceFill([
                 'email' => $this->releasedEmail((string) $member->email, (int) $member->id),
                 'phone' => null,

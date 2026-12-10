@@ -44,7 +44,7 @@ class AiChatProviderExhaustedTest extends TestCase
     {
         AiSetting::set(
             AiChatService::PROVIDER_EXHAUSTED_SETTING_KEY,
-            'Hang tight — we will reply soon.',
+            'Hang tight - we will reply soon.',
         );
 
         $bot = AiBot::factory()->active()->create([
@@ -81,8 +81,8 @@ class AiChatProviderExhaustedTest extends TestCase
         $conversation = Conversation::factory()->create();
         $result = app(AiChatService::class)->processMessage($conversation, $bot, 'Hello');
 
-        $this->assertSame('Hang tight — we will reply soon.', $result);
-        $this->assertSame(['Hang tight — we will reply soon.'], $sent);
+        $this->assertSame('Hang tight - we will reply soon.', $result);
+        $this->assertSame(['Hang tight - we will reply soon.'], $sent);
     }
 
     public function test_empty_exhausted_setting_skips_whatsapp_courtesy(): void

@@ -429,7 +429,7 @@ class OperationalWhatsAppSenderTest extends TestCase
                     'Data' => [
                         'ListTemplate' => [
                             [
-                                // Unrelated first row — must NOT be used as created template code.
+                                // Unrelated first row - must NOT be used as created template code.
                                 'TemplateCode' => '1257583503568572001',
                                 'TemplateName' => 'google_calendar_customer_event_canceled',
                                 'Language' => 'en',

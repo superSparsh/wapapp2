@@ -77,7 +77,7 @@ final class MobileAuthService
         $payload = \Illuminate\Support\Facades\Cache::get('login_otp:'.$normalized);
 
         if (! is_array($payload)) {
-            // LoginOtpService uses PhoneNormalizer for Indian mobiles — try that path.
+            // LoginOtpService uses PhoneNormalizer for Indian mobiles - try that path.
             try {
                 $this->loginOtpService->send($phone);
             } catch (\Throwable) {
@@ -86,7 +86,7 @@ final class MobileAuthService
             throw OtpExpiredException::make();
         }
 
-        // Delegate to LoginOtpService::verify but it starts a session — use mirror logic.
+        // Delegate to LoginOtpService::verify but it starts a session - use mirror logic.
         $result = $this->verifyOtpWithoutSession($phone, $otp);
         $guard = $result['guard'];
         $user = $result['user'];
@@ -288,7 +288,7 @@ final class MobileAuthService
      */
     private function verifyOtpWithoutSession(string $phone, string $otp): array
     {
-        // Call LoginOtpService verify which creates a session — then clear session auth keys.
+        // Call LoginOtpService verify which creates a session - then clear session auth keys.
         $loginResult = $this->loginOtpService->verify($phone, $otp, false);
 
         // Drop session auth so JWT remains the sole mobile auth mechanism.

@@ -81,7 +81,7 @@ function bindSearchInput(input) {
         return;
     }
 
-    // Explicit search only (Enter / Search button). Never submit while typing —
+    // Explicit search only (Enter / Search button). Never submit while typing -
     // full page reload steals focus mid-entry (client feedback on Subscribers).
     input.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter') {

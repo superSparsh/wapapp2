@@ -163,7 +163,7 @@ class DpdpReadinessService
                 'label' => 'Public / login footer publish',
                 'status' => $publicPublish ? 'done' : 'pending',
                 'detail' => $publicPublish
-                    ? 'LEGAL_PUBLIC_PUBLISH=true — ensure footer/login links are wired before go-live.'
+                    ? 'LEGAL_PUBLIC_PUBLISH=true - ensure footer/login links are wired before go-live.'
                     : 'Intentionally draft: do not link Privacy/Terms on public login/footer until leadership sign-off.',
                 'href' => null,
             ],
@@ -178,7 +178,7 @@ class DpdpReadinessService
                 'key' => 'org_vendor_dpas',
                 'label' => 'Org: vendor DPA register',
                 'status' => 'pending',
-                'detail' => 'Meta, Alibaba CAMS, Tittu, hosting — keep signed DPAs / SCCs on file.',
+                'detail' => 'Meta, Alibaba CAMS, Tittu, hosting - keep signed DPAs / SCCs on file.',
                 'href' => null,
             ],
             [
@@ -239,7 +239,7 @@ class DpdpReadinessService
                 default => 'partial',
             };
             $termDetail = ($term->status?->label() ?? 'Unknown').' · v'.$term->version
-                .($term->title ? ' — '.$term->title : '');
+                .($term->title ? ' - '.$term->title : '');
         }
 
         $items = [

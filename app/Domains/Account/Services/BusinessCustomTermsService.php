@@ -231,7 +231,7 @@ class BusinessCustomTermsService
                 suspended: $suspended,
             ));
         } catch (\Throwable) {
-            // Non-blocking — admin action already persisted.
+            // Non-blocking - admin action already persisted.
         }
     }
 }

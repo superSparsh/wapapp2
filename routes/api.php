@@ -43,7 +43,7 @@ Route::prefix('v1')
         Route::post('/directmessage', [DirectMessageApiController::class, 'send']);
         Route::get('/getstatusofmessage', [DirectMessageApiController::class, 'status']);
 
-        // Partner Inbox (number-locked send / receive — e.g. GMN Concrete)
+        // Partner Inbox (number-locked send / receive - e.g. GMN Concrete)
         Route::get('/inbox/phones', [PartnerInboxApiController::class, 'phones']);
         Route::get('/inbox/conversations', [PartnerInboxApiController::class, 'conversations']);
         Route::get('/inbox/messages', [PartnerInboxApiController::class, 'messages']);

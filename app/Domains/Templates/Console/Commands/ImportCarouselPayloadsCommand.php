@@ -82,7 +82,7 @@ class ImportCarouselPayloadsCommand extends Command
                 if (! is_array($cards) || $cards === []) {
                     $skipped++;
                     $this->warn(sprintf(
-                        'Skip %s — empty cards.',
+                        'Skip %s - empty cards.',
                         $this->rowLabel($row)
                     ));
 
@@ -103,7 +103,7 @@ class ImportCarouselPayloadsCommand extends Command
 
                 if ($hasCards && ! $force) {
                     $skipped++;
-                    $this->line("Skip template #{$template->id} — carousel cards already present (use --force).");
+                    $this->line("Skip template #{$template->id} - carousel cards already present (use --force).");
 
                     continue;
                 }
@@ -120,7 +120,7 @@ class ImportCarouselPayloadsCommand extends Command
                 if ($dryRun) {
                     $updated++;
                     $this->line(sprintf(
-                        '[dry-run] Would update template #%d (%s) — %d card(s)',
+                        '[dry-run] Would update template #%d (%s) - %d card(s)',
                         $template->id,
                         $template->name ?? $template->code ?? 'unnamed',
                         count($cards)
@@ -133,7 +133,7 @@ class ImportCarouselPayloadsCommand extends Command
                 $template->save();
                 $updated++;
                 $this->line(sprintf(
-                    'Updated template #%d (%s) — %d card(s)',
+                    'Updated template #%d (%s) - %d card(s)',
                     $template->id,
                     $template->name ?? $template->code ?? 'unnamed',
                     count($cards)

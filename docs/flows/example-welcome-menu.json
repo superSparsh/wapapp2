@@ -25,7 +25,7 @@
         "label": "Sample reply",
         "messageType": "text",
         "triggerKeyword": "",
-        "welcomeMessage": "Thanks — we got your message. In the full bot, a short support reply is sent here."
+        "welcomeMessage": "Thanks - we got your message. In the full bot, a short support reply is sent here."
       }
     },
     {

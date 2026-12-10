@@ -90,7 +90,7 @@ class SendPlanExpirationAlertsCommand extends Command
                         'owner_email' => $user?->email,
                     ]);
                 } else {
-                    // In window, but all due thresholds already marked sent (dedupe) — no mail.
+                    // In window, but all due thresholds already marked sent (dedupe) - no mail.
                     $skipped++;
                 }
             } catch (\Throwable $e) {

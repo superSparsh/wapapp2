@@ -19,7 +19,7 @@
   $email = old('email', $member?->email);
   $isInviteCreate = $inviteMode && $member === null;
   $shouldAutoGenerate = $autoGeneratePassword || $isInviteCreate;
-  // Never prefill on create — only fill when user clicks "Generate new password"
+  // Never prefill on create - only fill when user clicks "Generate new password"
   // (or after validation error via old()).
   $passwordValue = old('password', '');
   $passwordConfirmValue = old('password_confirmation', '');
@@ -41,7 +41,7 @@
     </x-form.input>
 
     <div class="sm:col-span-2 lg:col-span-1">
-      <x-form.input id="phone" name="phone" type="tel" :value="$phone" placeholder="Optional — 10-digit mobile number" :error="$errors->first('phone')" autocomplete="tel">
+      <x-form.input id="phone" name="phone" type="tel" :value="$phone" placeholder="Optional - 10-digit mobile number" :error="$errors->first('phone')" autocomplete="tel">
         <x-slot:label>Contact number</x-slot:label>
       </x-form.input>
     </div>
@@ -58,7 +58,7 @@
     </h2>
     <p class="text-sm text-text-subtle opacity-70">
       @if ($shouldAutoGenerate)
-        Password is optional. Leave blank and they’ll set one from the invite email — or generate one here to include it in the invite.
+        Password is optional. Leave blank and they’ll set one from the invite email - or generate one here to include it in the invite.
       @elseif ($passwordRequired)
         Used for team login. Share securely after creation.
       @else
@@ -92,7 +92,7 @@
         name="password"
         type="{{ $shouldAutoGenerate ? 'password' : 'text' }}"
         :value="$passwordValue"
-        :placeholder="$shouldAutoGenerate ? 'Optional — or click Generate' : $passwordPlaceholder"
+        :placeholder="$shouldAutoGenerate ? 'Optional - or click Generate' : $passwordPlaceholder"
         :required="$passwordRequired"
         :error="$errors->first('password')"
         autocomplete="new-password"

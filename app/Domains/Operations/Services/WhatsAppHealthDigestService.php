@@ -536,9 +536,9 @@ class WhatsAppHealthDigestService
                     'customer' => $customer,
                     // Full this-week count for this customer (not capped by a global top-40 sample).
                     'rejected' => $group->count(),
-                    'templates' => $templateLabel !== '' ? $templateLabel : '—',
+                    'templates' => $templateLabel !== '' ? $templateLabel : '-',
                     'reason' => $reason !== '' ? $reason : 'Not captured',
-                    'dates' => $dates !== '' ? $dates : '—',
+                    'dates' => $dates !== '' ? $dates : '-',
                 ];
             })
             ->sortByDesc('rejected')
