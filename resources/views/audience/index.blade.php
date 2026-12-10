@@ -73,6 +73,12 @@
                 <a href="{{ route('audience.settings', ['list' => $list->uuid]) }}" class="flex size-5 items-center justify-center" aria-label="Edit">
                   <img src="{{ asset('images/templates/edit.svg') }}" alt="" class="size-5" width="20" height="20">
                 </a>
+                <form method="POST" action="{{ route('audience.lists.duplicate', $list) }}" class="inline">
+                  @csrf
+                  <button type="submit" class="flex size-5 items-center justify-center" aria-label="Duplicate list" title="Duplicate list">
+                    <img src="{{ asset('images/campaigns/copy-figma.svg') }}" alt="" class="size-5" width="20" height="20">
+                  </button>
+                </form>
                 <form
                   method="POST"
                   action="{{ route('audience.lists.destroy', $list) }}"

@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Domains\Audience\Services;
 
 use App\Domains\Audience\Enums\ContactStatus;
+use App\Domains\Audience\Models\ListField;
+use App\Domains\Audience\Models\Segment;
 use App\Models\Contact;
 use App\Models\MailList;
 use App\Models\SignupForm;
 use App\Support\ListingSort;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class MailListService
 {
@@ -68,6 +71,92 @@ class MailListService
     public function destroy(MailList $mailList): void
     {
         $mailList->delete();
+    }
+
+    /**
+     * Duplicate a list with fields, contacts (and tags), and segments — like campaign/template copy.
+     */
+    public function duplicate(MailList $mailList): MailList
+    {
+        return DB::transaction(function () use ($mailList): MailList {
+            $mailList->loadMissing([
+                'listFields.options',
+                'segments',
+            ]);
+
+            $clone = $mailList->replicate(['uuid']);
+            $clone->name = $this->uniqueCopyName((string) $mailList->name);
+            $clone->save();
+
+            app(ListFieldService::class)->ensureDefaultFields($clone);
+
+            $existingTags = ListField::query()
+                ->where('mail_list_id', $clone->id)
+                ->pluck('id', 'tag');
+
+            foreach ($mailList->listFields as $field) {
+                $tag = (string) ($field->tag ?? '');
+                if ($tag !== '' && $existingTags->has($tag)) {
+                    continue;
+                }
+
+                $fieldCopy = $field->replicate(['uuid', 'mail_list_id']);
+                $fieldCopy->mail_list_id = $clone->id;
+                $fieldCopy->save();
+
+                foreach ($field->options as $option) {
+                    $optionCopy = $option->replicate(['uuid', 'list_field_id']);
+                    $optionCopy->list_field_id = $fieldCopy->id;
+                    $optionCopy->save();
+                }
+            }
+
+            $mailList->contacts()
+                ->with('tags')
+                ->orderBy('id')
+                ->chunkById(200, function ($contacts) use ($clone): void {
+                    foreach ($contacts as $contact) {
+                        /** @var Contact $contact */
+                        $contactCopy = $contact->replicate(['uuid', 'mail_list_id']);
+                        $contactCopy->mail_list_id = $clone->id;
+                        $contactCopy->save();
+
+                        $tagNames = $contact->tags
+                            ->pluck('name')
+                            ->map(fn ($name): string => trim((string) $name))
+                            ->filter()
+                            ->values()
+                            ->all();
+
+                        if ($tagNames !== []) {
+                            $contactCopy->syncTags($tagNames);
+                        }
+                    }
+                });
+
+            foreach ($mailList->segments as $segment) {
+                /** @var Segment $segment */
+                $segmentCopy = $segment->replicate(['uuid', 'mail_list_id']);
+                $segmentCopy->mail_list_id = $clone->id;
+                $segmentCopy->save();
+            }
+
+            return $clone->refresh();
+        });
+    }
+
+    private function uniqueCopyName(string $base): string
+    {
+        $base = trim($base) !== '' ? trim($base) : 'List';
+        $name = $base.' (Copy)';
+        $i = 2;
+
+        while (MailList::query()->where('name', $name)->exists()) {
+            $name = $base.' (Copy '.$i.')';
+            $i++;
+        }
+
+        return $name;
     }
 
     /**

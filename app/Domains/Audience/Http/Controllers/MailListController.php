@@ -103,6 +103,18 @@ class MailListController extends Controller
     }
 
     /**
+     * Duplicate a mail list (structure + contacts), like campaigns/templates copy.
+     */
+    public function duplicate(MailList $mailList): RedirectResponse
+    {
+        $copy = $this->service->duplicate($mailList);
+
+        return redirect()
+            ->route('audience.index')
+            ->with('status', 'List duplicated as “'.$copy->name.'”.');
+    }
+
+    /**
      * Bulk-delete mail lists by UUID.
      */
     public function bulkDestroy(Request $request): JsonResponse

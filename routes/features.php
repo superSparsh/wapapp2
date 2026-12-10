@@ -90,6 +90,7 @@ Route::middleware('team.permission:audience_read')->prefix('audience')->name('au
     Route::post('/lists', [MailListController::class, 'store'])->middleware('team.permission:audience_write')->name('lists.store');
     Route::post('/lists/bulk-destroy', [MailListController::class, 'bulkDestroy'])->middleware('team.permission:audience_write')->name('lists.bulk-destroy');
     Route::put('/lists/{mailList}', [MailListController::class, 'update'])->middleware('team.permission:audience_write')->name('lists.update');
+    Route::post('/lists/{mailList}/duplicate', [MailListController::class, 'duplicate'])->middleware('team.permission:audience_write')->name('lists.duplicate');
     Route::delete('/lists/{mailList}', [MailListController::class, 'destroy'])->middleware('team.permission:audience_write')->name('lists.destroy');
     Route::get('/lists/{mailList}/growth-chart', [MailListController::class, 'growthChart'])->name('lists.growth-chart');
     Route::get('/lists/{mailList}/statistics-chart', [MailListController::class, 'statisticsChart'])->name('lists.statistics-chart');

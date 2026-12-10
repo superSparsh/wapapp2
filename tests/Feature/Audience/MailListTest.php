@@ -159,6 +159,53 @@ class MailListTest extends TestCase
         $this->assertSoftDeleted('mail_lists', ['id' => $list->id]);
     }
 
+    public function test_duplicate_copies_list_contacts_and_custom_fields(): void
+    {
+        $list = MailList::factory()->create(['name' => 'Source List']);
+        app(\App\Domains\Audience\Services\ListFieldService::class)->ensureDefaultFields($list);
+
+        $customField = ListField::query()->create([
+            'mail_list_id' => $list->id,
+            'label' => 'City',
+            'type' => ListField::TYPE_TEXT,
+            'tag' => 'CITY',
+            'required' => false,
+            'visible' => true,
+            'sort_order' => 10,
+        ]);
+
+        $contact = Contact::factory()->create([
+            'mail_list_id' => $list->id,
+            'phone' => '919876543210',
+            'name' => 'Duplicate Me',
+            'status' => ContactStatus::Subscribed,
+            'custom_fields' => ['CITY' => 'Mumbai'],
+        ]);
+        $contact->syncTags(['vip']);
+
+        $this->actingAsTenantUser()
+            ->post(route('audience.lists.duplicate', $list))
+            ->assertRedirect(route('audience.index'))
+            ->assertSessionHas('status');
+
+        $copy = MailList::query()->where('name', 'Source List (Copy)')->first();
+        $this->assertNotNull($copy);
+        $this->assertNotSame($list->id, $copy->id);
+
+        $this->assertTrue(
+            ListField::query()->where('mail_list_id', $copy->id)->where('tag', 'CITY')->exists()
+        );
+        $this->assertDatabaseHas('contacts', [
+            'mail_list_id' => $copy->id,
+            'phone' => '919876543210',
+            'name' => 'Duplicate Me',
+        ]);
+        $copied = Contact::query()->where('mail_list_id', $copy->id)->where('phone', '919876543210')->first();
+        $this->assertNotNull($copied);
+        $this->assertTrue($copied->tags->contains(fn ($tag) => $tag->name === 'vip'));
+        $this->assertSame($customField->tag, 'CITY');
+    }
+
     // ─── Overview ────────────────────────────────────────────────────────────
 
     public function test_overview_page_loads(): void
