@@ -14,14 +14,15 @@ class CrossTenantScanner
      * Run a callback inside each tenant DB and collect results.
      *
      * @param  callable(Tenant): (array<int, array<string, mixed>>|Collection<int, array<string, mixed>>)  $callback
+     * @param  int|null  $tenantLimit  Max tenants to scan. Null = all tenants. Default 200 for admin lists.
      * @return Collection<int, array<string, mixed>>
      */
-    public function map(callable $callback, ?string $tenantId = null, int $tenantLimit = 200): Collection
+    public function map(callable $callback, ?string $tenantId = null, ?int $tenantLimit = 200): Collection
     {
         $query = Tenant::query()->orderBy('id');
         if ($tenantId !== null && $tenantId !== '') {
             $query->whereKey($tenantId);
-        } else {
+        } elseif ($tenantLimit !== null && $tenantLimit > 0) {
             $query->limit($tenantLimit);
         }
 

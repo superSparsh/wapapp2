@@ -55,15 +55,21 @@ class WhatsAppHealthDigestService
                 ->count();
         }
 
+        $weekSince = now()->subDays(7);
         $templateStats = $this->templateStats();
-        $templateErrors = $this->templateErrorsForDigest(40);
+        $rejectedThisWeekRows = $this->rejectedTemplatesThisWeekRows($weekSince);
+        $templateErrors = $rejectedThisWeekRows
+            ->sortByDesc(fn (array $row) => $row['updated_at_raw'] instanceof Carbon ? $row['updated_at_raw']->timestamp : 0)
+            ->take(40)
+            ->map(fn (array $row): object => (object) $row)
+            ->values();
         $usageToday = $this->usageRankingToday($lineRows);
         $messaging = $this->messagingOverall($lineRows);
         $customerActivity = $this->customerActivity(10);
         $activityBuckets = $this->customerActivityBuckets(15);
         $operationalMeta = $this->operationalMeta($lineRows);
         $connection = $this->lineConnectionStats();
-        $rejectedByCustomer = $this->rejectedTemplatesByCustomer($templateErrors, 8);
+        $rejectedByCustomer = $this->rejectedTemplatesByCustomer($rejectedThisWeekRows, 8);
 
         $linesTotal = (int) ($kpi['lines'] ?? $connection['total']);
         $linesGreen = (int) ($kpi['green'] ?? 0);
@@ -83,7 +89,7 @@ class WhatsAppHealthDigestService
 
         $rejected = (int) ($templateStats['rejected'] ?? 0);
         $pending = (int) ($templateStats['pending'] ?? 0);
-        $rejectedThisWeek = $this->rejectedTemplatesThisWeekCount();
+        $rejectedThisWeek = $rejectedThisWeekRows->count();
 
         $from = now()->subDays(6)->startOfDay();
         $to = now()->endOfDay();
@@ -119,6 +125,7 @@ class WhatsAppHealthDigestService
             unrated: $unrated,
             operationalMeta: $operationalMeta,
             rejectedByCustomer: $rejectedByCustomer,
+            rejectedThisWeek: $rejectedThisWeek,
             activityBuckets: $activityBuckets,
             dateFrom: $from,
             dateTo: $to,
@@ -214,6 +221,7 @@ class WhatsAppHealthDigestService
         int $unrated,
         array $operationalMeta,
         array $rejectedByCustomer,
+        int $rejectedThisWeek,
         array $activityBuckets,
         Carbon $dateFrom,
         Carbon $dateTo,
@@ -304,6 +312,7 @@ class WhatsAppHealthDigestService
             ],
             'rejected_by_customer' => $rejectedByCustomer,
             'rejected_total' => $rejected,
+            'rejected_this_week' => $rejectedThisWeek,
             'activity' => $activityBuckets,
             'activity_more_url' => route('admin.message-performance.index', [
                 'sort' => 'sent',
@@ -363,15 +372,22 @@ class WhatsAppHealthDigestService
             ];
         }
 
-        if ($rejected > 0 || $pending > 0) {
+        if ($rejected > 0 || $pending > 0 || $rejectedThisWeek > 0) {
             $bodyBits = array_values(array_filter([
-                $rejectedThisWeek > 0 ? $rejectedThisWeek.' new this week' : null,
-                $pending > 0 ? $pending.' pending review' : null,
+                $rejectedThisWeek > 0
+                    ? number_format($rejectedThisWeek).' newly rejected in the last 7 days'
+                    : null,
+                $pending > 0 ? number_format($pending).' pending review' : null,
+                $rejected > 0 && $rejected !== $rejectedThisWeek
+                    ? number_format($rejected).' still rejected overall'
+                    : null,
             ]));
             $items[] = [
                 'severity' => 'warning',
-                'title' => number_format($rejected).' rejected or disabled templates',
-                'body' => $bodyBits !== [] ? implode(', ', $bodyBits).'. Breakdown below.' : 'Breakdown below.',
+                'title' => $rejectedThisWeek > 0
+                    ? number_format($rejectedThisWeek).' templates rejected this week'
+                    : number_format($rejected).' rejected templates still open',
+                'body' => $bodyBits !== [] ? implode('. ', $bodyBits).'. Breakdown below.' : 'Breakdown below.',
                 'href' => $healthUrl.(str_contains($healthUrl, '?') ? '&' : '?').'tab=templates&template_status=REJECTED',
                 'cta' => null,
             ];
@@ -415,7 +431,7 @@ class WhatsAppHealthDigestService
                     return ['connected' => $connected];
                 })
                 ->all();
-        });
+        }, tenantLimit: $this->digestTenantLimit());
 
         $total = $rows->count();
         $connected = $rows->filter(fn (array $r): bool => (bool) ($r['connected'] ?? false))->count();
@@ -428,6 +444,14 @@ class WhatsAppHealthDigestService
     }
 
     /**
+     * Digest scans every tenant so rejected/pending totals are not capped at 200 accounts.
+     */
+    private function digestTenantLimit(): ?int
+    {
+        return null;
+    }
+
+    /**
      * @return array{total: int, pending: int, rejected: int}
      */
     private function templateStats(): array
@@ -436,9 +460,10 @@ class WhatsAppHealthDigestService
             return [[
                 'total' => Template::query()->count(),
                 'pending' => Template::query()->where('status', TemplateStatus::PendingReview)->count(),
+                // Current open rejected stock (still Rejected in DB).
                 'rejected' => Template::query()->where('status', TemplateStatus::Rejected)->count(),
             ]];
-        });
+        }, tenantLimit: $this->digestTenantLimit());
 
         return [
             'total' => (int) $rows->sum('total'),
@@ -447,30 +472,18 @@ class WhatsAppHealthDigestService
         ];
     }
 
-    private function rejectedTemplatesThisWeekCount(): int
-    {
-        $since = now()->subDays(7);
-
-        return (int) $this->scanner->map(function () use ($since): array {
-            return [[
-                'n' => Template::query()
-                    ->where('status', TemplateStatus::Rejected)
-                    ->where('updated_at', '>=', $since)
-                    ->count(),
-            ]];
-        })->sum('n');
-    }
-
     /**
-     * @return Collection<int, object>
+     * Every currently-rejected template whose status last changed in the last 7 days.
+     *
+     * @return Collection<int, array<string, mixed>>
      */
-    private function templateErrorsForDigest(int $limit): Collection
+    private function rejectedTemplatesThisWeekRows(Carbon $since): Collection
     {
-        $rows = $this->scanner->map(function ($tenant) use ($limit): array {
+        return $this->scanner->map(function ($tenant) use ($since): array {
             return Template::query()
                 ->where('status', TemplateStatus::Rejected)
+                ->where('updated_at', '>=', $since)
                 ->orderByDesc('updated_at')
-                ->limit($limit)
                 ->get(['name', 'status', 'updated_at', 'payload', 'rejection_reason'])
                 ->map(function (Template $tpl) use ($tenant): array {
                     $payload = is_array($tpl->payload) ? $tpl->payload : [];
@@ -489,30 +502,23 @@ class WhatsAppHealthDigestService
                         'status' => $tpl->status instanceof TemplateStatus
                             ? $tpl->status->value
                             : (string) $tpl->status,
-                        'header_media_status' => null,
                         'error_reason' => $reason !== '' ? $reason : null,
                         'updated_at' => $tpl->updated_at?->timezone('Asia/Kolkata')->format('j M') ?? '-',
                         'updated_at_raw' => $tpl->updated_at,
                     ];
                 })
                 ->all();
-        });
-
-        return $rows
-            ->map(fn (array $row): object => (object) $row)
-            ->sortByDesc(fn (object $row) => $row->updated_at_raw instanceof Carbon ? $row->updated_at_raw->timestamp : 0)
-            ->take($limit)
-            ->values();
+        }, tenantLimit: $this->digestTenantLimit());
     }
 
     /**
-     * @param  Collection<int, object>  $templateErrors
+     * @param  Collection<int, array<string, mixed>>  $rejectedThisWeekRows
      * @return list<array{customer: string, rejected: int, templates: string, reason: string, dates: string}>
      */
-    private function rejectedTemplatesByCustomer(Collection $templateErrors, int $limit): array
+    private function rejectedTemplatesByCustomer(Collection $rejectedThisWeekRows, int $limit): array
     {
-        return $templateErrors
-            ->groupBy(fn (object $row): string => (string) ($row->customer_display_name ?? $row->customer_uid ?? 'Unknown'))
+        return $rejectedThisWeekRows
+            ->groupBy(fn (array $row): string => (string) ($row['customer_display_name'] ?? $row['customer_uid'] ?? 'Unknown'))
             ->map(function (Collection $group, string $customer): array {
                 $names = $group->pluck('template_name')->filter()->values();
                 $shown = $names->take(3)->all();
@@ -528,6 +534,7 @@ class WhatsAppHealthDigestService
 
                 return [
                     'customer' => $customer,
+                    // Full this-week count for this customer (not capped by a global top-40 sample).
                     'rejected' => $group->count(),
                     'templates' => $templateLabel !== '' ? $templateLabel : '—',
                     'reason' => $reason !== '' ? $reason : 'Not captured',
@@ -564,7 +571,7 @@ class WhatsAppHealthDigestService
                 'uid' => (string) $tenant->id,
                 'outbound' => $outbound,
             ]];
-        });
+        }, tenantLimit: $this->digestTenantLimit());
 
         if ($byTenant->isEmpty()) {
             $byTenant = $lineRows
@@ -641,7 +648,7 @@ class WhatsAppHealthDigestService
                 'subscribers_unsub' => $subscribersUnsub,
                 'unsubscribed_period' => $unsubscribedPeriod,
             ]];
-        });
+        }, tenantLimit: $this->digestTenantLimit());
 
         $sent = (int) $totals->sum('sent');
         $deliveredOk = (int) $totals->sum('delivered');
@@ -713,7 +720,7 @@ class WhatsAppHealthDigestService
                 'last_campaign_name' => $lastCampaign?->name,
                 'last_message_at' => $lastMessage?->created_at,
             ]];
-        });
+        }, tenantLimit: $this->digestTenantLimit());
 
         return $rows
             ->sortByDesc(function (array $row) {
@@ -783,7 +790,7 @@ class WhatsAppHealthDigestService
                 'last_at' => $lastAt,
                 'label' => $lastAt?->timezone('Asia/Kolkata')->format('j M'),
             ]];
-        });
+        }, tenantLimit: $this->digestTenantLimit());
 
         $active = [];
         $quiet = [];

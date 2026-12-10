@@ -61,6 +61,10 @@ class WhatsAppHealthDigestCommand extends Command
         $email = is_array($summary['email'] ?? null) ? $summary['email'] : [];
         $actionCount = count($email['action_items'] ?? $summary['actionItems'] ?? []);
 
+        $rejectedByCustomer = is_array($email['rejected_by_customer'] ?? null)
+            ? $email['rejected_by_customer']
+            : [];
+
         $this->table(
             ['Field', 'Value'],
             [
@@ -69,13 +73,30 @@ class WhatsAppHealthDigestCommand extends Command
                 ['Action items', (string) $actionCount],
                 ['Delivery rate', number_format((float) data_get($email, 'scorecard.delivery_rate', 0), 1).'%'],
                 ['Connected', (string) data_get($email, 'scorecard.connected', 0).' / '.(string) data_get($email, 'scorecard.lines_total', 0)],
-                ['Rejected templates', (string) data_get($email, 'rejected_total', data_get($summary, 'overview.templates.rejected', 0))],
+                ['Rejected this week', (string) data_get($email, 'rejected_this_week', 0)],
+                ['Rejected overall (open)', (string) data_get($email, 'rejected_total', data_get($summary, 'overview.templates.rejected', 0))],
+                ['Rejected customers (week)', (string) count($rejectedByCustomer)],
                 ['HTML preview', $output],
                 ['HTML bytes', (string) strlen($html)],
             ],
         );
 
+        if ($rejectedByCustomer !== []) {
+            $this->newLine();
+            $this->info('Rejected this week, by customer:');
+            $this->table(
+                ['Customer', 'Rejected', 'Templates', 'Reason'],
+                collect($rejectedByCustomer)->map(fn (array $row): array => [
+                    (string) ($row['customer'] ?? '-'),
+                    (string) ($row['rejected'] ?? 0),
+                    mb_substr((string) ($row['templates'] ?? '-'), 0, 60),
+                    mb_substr((string) ($row['reason'] ?? '-'), 0, 60),
+                ])->all(),
+            );
+        }
+
         $this->info('Dry-run complete. Open the HTML file in a browser to review the email.');
+        $this->line('Test send: php artisan operations:whatsapp-health-digest --to=you@example.com');
 
         return self::SUCCESS;
     }

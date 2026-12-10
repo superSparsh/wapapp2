@@ -33,6 +33,7 @@
     $dateLabel = (string) ($email['date_label'] ?? now()->timezone('Asia/Kolkata')->format('D, j M Y'));
     $periodLabel = (string) ($email['period_label'] ?? '');
     $rejectedTotal = (int) ($email['rejected_total'] ?? data_get($s, 'overview.templates.rejected', 0));
+    $rejectedThisWeek = (int) ($email['rejected_this_week'] ?? count($rejectedByCustomer));
     $footerStamp = (string) ($email['footer_stamp'] ?? now()->timezone('Asia/Kolkata')->format('j M Y, H:i').' IST');
     $snapshotLabel = (string) ($email['snapshot_label'] ?? data_get($s, 'operationalMeta.last_snapshot.at', 'n/a'));
     $font = 'Arial, Helvetica, sans-serif';
@@ -230,8 +231,12 @@
         @endforeach
       </table>
       <p style="margin:8px 0 0 0;font-size:12px;color:#7b8794;line-height:18px;">
+        {{ number_format($rejectedThisWeek) }} rejected in the last 7 days
+        @if ($rejectedTotal > $rejectedThisWeek)
+          · {{ number_format($rejectedTotal) }} still rejected overall
+        @endif.
         Capture the <code>reason</code> field from Meta's template status webhook so customers know what to fix.
-        <a href="{{ $templatesLink }}" style="color:#07594f;font-weight:bold;text-decoration:none;">All {{ number_format($rejectedTotal) }} templates &rarr;</a>
+        <a href="{{ $templatesLink }}" style="color:#07594f;font-weight:bold;text-decoration:none;">View rejected templates &rarr;</a>
       </p>
     </td>
   </tr>
