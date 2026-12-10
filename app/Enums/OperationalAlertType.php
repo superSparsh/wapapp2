@@ -22,6 +22,7 @@ enum OperationalAlertType: string
     case DeveloperError = 'developer_error';
     case CalendlyEvent = 'calendly_event';
     case GoogleCalendarEvent = 'google_calendar_event';
+    case CustomerEngagement = 'customer_engagement';
 
     public function label(): string
     {
@@ -42,6 +43,7 @@ enum OperationalAlertType: string
             self::DeveloperError => 'Developer error alert',
             self::CalendlyEvent => 'Calendly booking alert',
             self::GoogleCalendarEvent => 'Google Calendar booking alert',
+            self::CustomerEngagement => 'Customer engagement / re-activation',
         };
     }
 }

@@ -97,6 +97,26 @@ return [
         'whatsapp_template' => env('ALERT_WA_TEMPLATE_PHONE_QUALITY', 'phone_quality_change_wapapp'),
     ],
 
+    /*
+    | Re-engage customers who have WapApp connected but are not using it.
+    | Email-only for now. Weekly until usage resumes.
+    */
+    'customer_engagement' => [
+        'enabled' => (bool) env('CUSTOMER_ENGAGEMENT_EMAILS_ENABLED', false),
+        'schedule_url' => env(
+            'CUSTOMER_ENGAGEMENT_SCHEDULE_URL',
+            'https://calendly.com/tekpro-connect/25min'
+        ),
+        'never_sent_days' => (int) env('CUSTOMER_ENGAGEMENT_NEVER_SENT_DAYS', 7),
+        'quiet_days' => (int) env('CUSTOMER_ENGAGEMENT_QUIET_DAYS', 15),
+        'inactive_days' => (int) env('CUSTOMER_ENGAGEMENT_INACTIVE_DAYS', 30),
+        'followup_days' => (int) env('CUSTOMER_ENGAGEMENT_FOLLOWUP_DAYS', 7),
+        'excluded_emails' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('CUSTOMER_ENGAGEMENT_EXCLUDED_EMAILS', ''))
+        ))),
+    ],
+
     'error' => [
         'whatsapp_template' => env('ALERT_WA_TEMPLATE_ERROR', 'error_template_wapapp'),
     ],

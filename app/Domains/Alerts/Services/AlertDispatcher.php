@@ -712,4 +712,43 @@ class AlertDispatcher
             ->orderByDesc('ends_at')
             ->first();
     }
+
+    /**
+     * Email-only check-in for connected customers who are not using the platform.
+     *
+     * @param  list<string>  $emails
+     */
+    public function customerEngagement(
+        array $emails,
+        string $customerName,
+        string $segment,
+        string $companyName,
+    ): bool {
+        $scheduleUrl = (string) config(
+            'operational-alerts.customer_engagement.schedule_url',
+            'https://calendly.com/tekpro-connect/25min',
+        );
+
+        $subject = match ($segment) {
+            'never_sent' => 'Need a hand getting started with WapApp?',
+            'inactive' => 'We noticed you have not used WapApp in a while',
+            default => 'Is everything okay with your WapApp account?',
+        };
+
+        $this->alerts->notifyEmails(
+            $emails,
+            OperationalAlertType::CustomerEngagement,
+            $subject,
+            'emails.alerts.customer-engagement',
+            [
+                'customer_name' => $customerName,
+                'segment' => $segment,
+                'schedule_url' => $scheduleUrl,
+                'company_name' => $companyName,
+            ],
+            sync: true,
+        );
+
+        return true;
+    }
 }

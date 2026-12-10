@@ -48,6 +48,58 @@ class AdminModulesTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_customer_engagement_lists_filters_and_sends_email(): void
+    {
+        Notification::fake();
+
+        $this->testLine->forceFill([
+            'waba_id' => 'WABA-ADMIN-ENGAGE',
+            'alibaba_cust_space_id' => 'SPACE-ADMIN-ENGAGE',
+        ])->save();
+        $this->testTenant->forceFill([
+            'created_at' => now()->subDays(20),
+        ])->save();
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.customer-engagement.index', ['segment' => 'never_sent']))
+            ->assertOk()
+            ->assertSee('Customer Engagement')
+            ->assertSee($this->testTenant->name)
+            ->assertSee('Showing below');
+
+        $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.customer-engagement.index', [
+                'segment' => 'underusing',
+                'connected' => 'yes',
+                'notified' => 'never',
+                'days_min' => '7',
+            ]))
+            ->assertOk()
+            ->assertSee($this->testTenant->name);
+
+        $this->actingAs($this->admin, 'admin')
+            ->post(route('admin.customer-engagement.notes.store', $this->testTenant), [
+                'note' => 'Offered onboarding call',
+                'action_type' => 'called',
+            ])
+            ->assertRedirect();
+
+        $this->testTenant->refresh();
+        $notes = $this->testTenant->settings['customer_engagement']['notes'] ?? [];
+        $this->assertNotEmpty($notes);
+        $this->assertSame('Offered onboarding call', end($notes)['note']);
+
+        $this->actingAs($this->admin, 'admin')
+            ->post(route('admin.customer-engagement.email', $this->testTenant), [
+                'force' => 1,
+            ])
+            ->assertRedirect();
+
+        Notification::assertSentOnDemand(\App\Domains\Alerts\Notifications\OperationalAlertMailNotification::class);
+        $this->testTenant->refresh();
+        $this->assertNotEmpty(data_get($this->testTenant->settings, 'customer_engagement.last_sent_at'));
+    }
+
     public function test_retention_lists_by_valid_until_and_persists_note(): void
     {
         $this->testTenant->forceFill([

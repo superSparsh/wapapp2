@@ -13,11 +13,12 @@ return [
         'label' => 'Customer',
         'route' => 'admin.customers.index',
         'icon' => 'users',
-        'matches' => ['admin.customers.*', 'admin.message-performance.*', 'admin.recent-campaigns.*'],
+        'matches' => ['admin.customers.*', 'admin.message-performance.*', 'admin.recent-campaigns.*', 'admin.customer-engagement.*'],
         'children' => [
             ['label' => 'Customers', 'route' => 'admin.customers.index', 'matches' => ['admin.customers.show', 'admin.customers.edit']],
             ['label' => 'Message performance', 'route' => 'admin.message-performance.index', 'matches' => ['admin.message-performance.*']],
             ['label' => 'Recent campaigns', 'route' => 'admin.recent-campaigns.index', 'matches' => ['admin.recent-campaigns.*']],
+            ['label' => 'Customer Engagement', 'route' => 'admin.customer-engagement.index', 'matches' => ['admin.customer-engagement.*']],
             ['label' => 'Retention & Renewals', 'route' => 'admin.retention.index', 'matches' => []],
             ['label' => 'Renew requests', 'route' => 'admin.renew-requests.index', 'matches' => []],
             [

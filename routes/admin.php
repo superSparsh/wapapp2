@@ -16,6 +16,7 @@ use App\Domains\Admin\Http\Controllers\CountryPricingController;
 use App\Domains\Admin\Http\Controllers\CountryPricingLogController;
 use App\Domains\Admin\Http\Controllers\CurrencyController;
 use App\Domains\Admin\Http\Controllers\CustomerController;
+use App\Domains\Admin\Http\Controllers\CustomerEngagementController;
 use App\Domains\Admin\Http\Controllers\CustomerSubmissionController;
 use App\Domains\Admin\Http\Controllers\CustomerViewController;
 use App\Domains\Admin\Http\Controllers\DashboardController;
@@ -107,6 +108,12 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         Route::post('/retention/{tenant}/notes', [RetentionController::class, 'storeNote'])->name('retention.notes.store');
         Route::post('/retention/{tenant}/whatsapp', [RetentionController::class, 'sendWhatsApp'])->name('retention.whatsapp');
         Route::post('/retention/{tenant}/email', [RetentionController::class, 'sendEmail'])->name('retention.email');
+
+        Route::get('/customer-engagement', [CustomerEngagementController::class, 'index'])->name('customer-engagement.index');
+        Route::get('/customer-engagement/export', [CustomerEngagementController::class, 'export'])->name('customer-engagement.export');
+        Route::get('/customer-engagement/{tenant}', [CustomerEngagementController::class, 'show'])->name('customer-engagement.show');
+        Route::post('/customer-engagement/{tenant}/notes', [CustomerEngagementController::class, 'storeNote'])->name('customer-engagement.notes.store');
+        Route::post('/customer-engagement/{tenant}/email', [CustomerEngagementController::class, 'sendEmail'])->name('customer-engagement.email');
 
         Route::get('/wallet-payments', [WalletPaymentController::class, 'index'])->name('wallet-payments.index');
         Route::get('/wallet-payments/{tenant}/{order}', [WalletPaymentController::class, 'show'])->name('wallet-payments.show');

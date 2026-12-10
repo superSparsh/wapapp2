@@ -61,6 +61,7 @@
   <section class="grid gap-3 p-4 pt-0 sm:grid-cols-2 lg:grid-cols-4">
     @foreach ([
       ['Customers', route('admin.customers.index')],
+      ['Customer Engagement', route('admin.customer-engagement.index')],
       ['WhatsApp Health', route('admin.whatsapp-health.index')],
       ['Billing audit', route('admin.billing-audit.index')],
       ['Settings', route('admin.settings.index')],

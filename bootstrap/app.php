@@ -5,6 +5,7 @@ use App\Domains\Admin\Http\Middleware\EnsureCustomerSiteAvailable;
 use App\Domains\Admin\Services\ModuleErrorRecorder;
 use App\Domains\Alerts\Console\Commands\SendAccountExpirationReportCommand;
 use App\Domains\Alerts\Console\Commands\SendCalendarRemindersCommand;
+use App\Domains\Alerts\Console\Commands\SendCustomerEngagementCommand;
 use App\Domains\Alerts\Console\Commands\SendPlanExpirationAlertsCommand;
 use App\Domains\Alerts\Console\Commands\SyncPhoneQualityAndNotifyCommand;
 use App\Domains\Api\Http\Middleware\AuthenticateApiToken;
@@ -239,6 +240,7 @@ return Application::configure(basePath: dirname(__DIR__))
         WhatsAppHealthDigestCommand::class,
         SendCalendarRemindersCommand::class,
         SendPlanExpirationAlertsCommand::class,
+        SendCustomerEngagementCommand::class,
         SendAccountExpirationReportCommand::class,
         SyncPhoneQualityAndNotifyCommand::class,
         SyncMetaPricingCommand::class,

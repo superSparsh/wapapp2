@@ -13,6 +13,7 @@ class ModulePlaceholderController extends Controller
     {
         $titles = [
             'retention' => 'Customer Retention',
+            'customer-engagement' => 'Customer Engagement',
             'billing-audit' => 'Billing Audit',
             'whatsapp-health' => 'WhatsApp Health',
             'message-performance' => 'Message Performance',
