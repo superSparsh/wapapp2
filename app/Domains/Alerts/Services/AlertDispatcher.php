@@ -729,11 +729,8 @@ class AlertDispatcher
             'https://calendly.com/tekpro-connect/25min',
         );
 
-        $subject = match ($segment) {
-            'never_sent' => 'Need a hand getting started with WapApp?',
-            'inactive' => 'We noticed you have not used WapApp in a while',
-            default => 'Is everything okay with your WapApp account?',
-        };
+        // Same body for every underuse segment — keep subject common.
+        $subject = 'Checking in from WapApp — we are here to help';
 
         $this->alerts->notifyEmails(
             $emails,
