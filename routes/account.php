@@ -31,6 +31,9 @@ Route::prefix('profile')->name('profile.')->group(function () {
     Route::get('/integration/connected/{whatsappLine?}', [IntegrationController::class, 'edit'])->name('integration.connected');
     Route::post('/integration/connected/{whatsappLine}', [IntegrationController::class, 'update'])->name('integration.update');
     Route::post('/integration/sync', [IntegrationController::class, 'sync'])->name('integration.sync');
+    Route::get('/integration/logos/{path}', [IntegrationController::class, 'showLogo'])
+        ->where('path', '.*')
+        ->name('integration.logos.show');
 
     Route::prefix('phone-lines')->name('phone-lines.')->group(function () {
         Route::get('/', [PhoneLineController::class, 'index'])->name('index');

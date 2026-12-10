@@ -9,6 +9,10 @@
   </div>
 
   <section class="flex flex-col gap-4 p-4 pt-0">
+    @if ($errors->any())
+      <div class="rounded-lg bg-red-50 p-3 text-sm text-red-600">{{ $errors->first() }}</div>
+    @endif
+
     <form method="POST" action="{{ route('profile.integration.update', $line) }}" enctype="multipart/form-data" class="rounded-lg bg-elevated p-3">
       @csrf
 
@@ -23,11 +27,18 @@
           <h2 class="text-base font-semibold text-text-primary">Business Logo</h2>
           <div class="flex w-fit flex-col gap-3 rounded-xl border border-border bg-elevated p-3">
             <img
-              src="{{ isset($profile['logo_path']) ? asset('storage/'.$profile['logo_path']) : asset('images/profile/business-logo.png') }}"
-              alt=""
+              src="{{ $logoUrl ?: asset('images/profile/business-logo.png') }}"
+              alt="Business logo"
               class="size-40 rounded border border-green-100 object-cover"
+              data-logo-preview
             >
-            <input type="file" name="logo" accept="image/*" class="text-xs">
+            <input
+              type="file"
+              name="logo"
+              accept="image/*"
+              class="text-xs"
+              data-logo-input
+            >
             <label class="flex items-center gap-2 text-xs text-text-muted">
               <input type="checkbox" name="remove_logo" value="1"> Remove logo
             </label>
@@ -61,4 +72,21 @@
       </div>
     </form>
   </section>
+
+  @push('scripts')
+    <script>
+      (function () {
+        var input = document.querySelector('[data-logo-input]');
+        var preview = document.querySelector('[data-logo-preview]');
+        if (!input || !preview) return;
+
+        input.addEventListener('change', function () {
+          var file = input.files && input.files[0];
+          if (!file) return;
+          var url = URL.createObjectURL(file);
+          preview.src = url;
+        });
+      })();
+    </script>
+  @endpush
 </x-profile.layout>

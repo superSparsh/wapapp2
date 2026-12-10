@@ -6,20 +6,27 @@ namespace App\Domains\Integration\Services;
 
 use App\Domains\Account\Services\ActivityLogService;
 use App\Domains\WhatsApp\Services\AlibabaCamsClient;
+use App\Domains\WhatsApp\Services\CamsTemplateMediaUploader;
 use App\Enums\RecordStatus;
 use App\Models\WhatsappLine;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class LineProfileService
 {
+    public const LOGO_DIRECTORY = 'line-profiles';
+
     public function __construct(
         private readonly ActivityLogService $activityLogService,
         private readonly AlibabaCamsClient $camsClient,
+        private readonly CamsTemplateMediaUploader $mediaUploader,
     ) {}
 
     /** @return Collection<int, WhatsappLine> */
@@ -115,17 +122,16 @@ class LineProfileService
         $profile['description'] = $data['description'] ?? ($profile['description'] ?? null);
         $profile['about'] = $data['about'] ?? ($profile['about'] ?? null);
 
-        if ($removeLogo && isset($profile['logo_path'])) {
-            Storage::disk('public')->delete($profile['logo_path']);
-            unset($profile['logo_path']);
+        if ($removeLogo) {
+            $this->deleteLocalLogo($profile);
+            unset($profile['logo_path'], $profile['logo_public_url']);
         }
 
         if ($logo) {
-            if (isset($profile['logo_path'])) {
-                Storage::disk('public')->delete($profile['logo_path']);
-            }
-
-            $profile['logo_path'] = $logo->store('line-profiles/'.$line->id, 'public');
+            $this->deleteLocalLogo($profile);
+            $profile['logo_path'] = $logo->store(self::LOGO_DIRECTORY.'/'.$line->id, 'public');
+            // Force a fresh OSS upload on next provider push.
+            unset($profile['logo_public_url']);
         }
 
         $line->update(['profile' => $profile]);
@@ -139,6 +145,55 @@ class LineProfileService
         ]);
 
         return $line->fresh() ?? $line;
+    }
+
+    /**
+     * Tenant public disk is not served by /storage/... — use the auth-gated stream route.
+     * Legacy absolute URLs (http/https) are returned as-is.
+     */
+    public function logoPreviewUrl(?string $logoPath): ?string
+    {
+        $logoPath = trim((string) $logoPath);
+        if ($logoPath === '') {
+            return null;
+        }
+
+        if (preg_match('#^https?://#i', $logoPath) === 1) {
+            return $logoPath;
+        }
+
+        $path = ltrim(str_replace('\\', '/', $logoPath), '/');
+        if (Route::has('profile.integration.logos.show')) {
+            return route('profile.integration.logos.show', ['path' => $path]);
+        }
+
+        return url('/profile/integration/logos/'.$path);
+    }
+
+    public function streamLogo(string $path): StreamedResponse
+    {
+        $path = $this->normalizeLogoPath($path);
+        $disk = Storage::disk('public');
+
+        if (! $disk->exists($path)) {
+            abort(404);
+        }
+
+        $mime = (string) ($disk->mimeType($path) ?: 'application/octet-stream');
+
+        return response()->stream(function () use ($disk, $path): void {
+            $stream = $disk->readStream($path);
+            if (! is_resource($stream)) {
+                return;
+            }
+
+            fpassthru($stream);
+            fclose($stream);
+        }, 200, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'inline; filename="'.basename($path).'"',
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
     }
 
     /**
@@ -366,6 +421,20 @@ class LineProfileService
             $profile['website'] = $websites;
         }
 
+        $remotePicture = Arr::get($data, 'profilePictureUrl')
+            ?? Arr::get($data, 'ProfilePictureUrl')
+            ?? Arr::get($data, 'profile_picture_url');
+        if (is_string($remotePicture) && trim($remotePicture) !== '') {
+            $remotePicture = trim($remotePicture);
+            // Keep remote public URL for display when we have no local upload yet.
+            if (blank($profile['logo_path'] ?? null) || preg_match('#^https?://#i', (string) ($profile['logo_path'] ?? '')) === 1) {
+                $profile['logo_path'] = $remotePicture;
+            }
+            if ($this->mediaUploader->isProviderHostedUrl($remotePicture)) {
+                $profile['logo_public_url'] = $remotePicture;
+            }
+        }
+
         $line->update(['profile' => $profile]);
 
         return $line->fresh() ?? $line;
@@ -374,24 +443,19 @@ class LineProfileService
     private function pushProfileToProvider(WhatsappLine $line): void
     {
         if (! $this->camsClient->isConfigured()) {
-            Log::warning('CAMS not configured; skipped ModifyPhoneBusinessProfile.', ['line_id' => $line->id]);
-
-            return;
+            throw new RuntimeException('WhatsApp provider (Alibaba CAMS) is not configured.');
         }
 
         $custSpaceId = trim((string) ($line->alibaba_cust_space_id ?? ''));
         $phone = $this->digitsPhone((string) $line->phone);
         if ($custSpaceId === '' || $phone === '') {
-            Log::warning('Missing CustSpaceId/phone; skipped ModifyPhoneBusinessProfile.', ['line_id' => $line->id]);
-
-            return;
+            throw new RuntimeException('Missing WhatsApp customer space or phone number. Sync the line first.');
         }
 
         $profile = is_array($line->profile) ? $line->profile : [];
         $description = (string) ($profile['description'] ?? $profile['about'] ?? '');
         $website = (string) ($profile['website'] ?? '');
-        $logoPath = (string) ($profile['logo_path'] ?? '');
-        $pictureUrl = $logoPath !== '' ? Storage::disk('public')->url($logoPath) : null;
+        $pictureUrl = $this->resolveProviderPictureUrl($line, $profile, $custSpaceId);
 
         $params = [
             'CustSpaceId' => $custSpaceId,
@@ -399,20 +463,104 @@ class LineProfileService
             'Address' => (string) ($profile['address'] ?? ''),
             'Description' => $description,
             'Email' => (string) ($profile['email'] ?? ''),
-            'ProfilePictureUrl' => $pictureUrl,
         ];
+
+        if ($pictureUrl !== null && $pictureUrl !== '') {
+            $params['ProfilePictureUrl'] = $pictureUrl;
+        }
 
         if ($website !== '') {
             $params['Websites'] = [$website];
         }
 
         $response = $this->camsClient->modifyPhoneBusinessProfile($params);
-        if (! $response->successful()) {
+        $json = $response->json();
+        $code = Arr::get($json, 'Code') ?? Arr::get($json, 'code') ?? Arr::get($json, 'body.Code');
+        if (! $response->successful() || ($code !== null && strtoupper((string) $code) !== 'OK')) {
+            $message = (string) (Arr::get($json, 'Message') ?? Arr::get($json, 'message') ?? '');
+            if ($message === '') {
+                $message = $response->body() !== ''
+                    ? $response->body()
+                    : 'Alibaba CAMS rejected ModifyPhoneBusinessProfile.';
+            }
+
             Log::warning('ModifyPhoneBusinessProfile failed', [
                 'line_id' => $line->id,
                 'body' => $response->body(),
             ]);
+
+            throw new RuntimeException($message);
         }
+
+        if ($pictureUrl !== null && $pictureUrl !== '' && ($profile['logo_public_url'] ?? null) !== $pictureUrl) {
+            $profile['logo_public_url'] = $pictureUrl;
+            $line->forceFill(['profile' => $profile])->save();
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $profile
+     */
+    private function resolveProviderPictureUrl(WhatsappLine $line, array $profile, string $custSpaceId): ?string
+    {
+        $cached = trim((string) ($profile['logo_public_url'] ?? ''));
+        if ($cached !== '' && $this->mediaUploader->isProviderHostedUrl($cached)) {
+            return $cached;
+        }
+
+        $logoPath = trim((string) ($profile['logo_path'] ?? ''));
+        if ($logoPath === '') {
+            return null;
+        }
+
+        // Legacy absolute URLs — use directly when already public (or already on OSS).
+        if (preg_match('#^https?://#i', $logoPath) === 1) {
+            if ($this->mediaUploader->isProviderHostedUrl($logoPath)) {
+                return $logoPath;
+            }
+
+            // Non-OSS https may work if Meta can fetch it (legacy CDN). Prefer OSS when local file exists.
+            return $logoPath;
+        }
+
+        try {
+            return $this->mediaUploader->uploadLocalPath($logoPath, $custSpaceId, basename($logoPath));
+        } catch (Throwable $e) {
+            Log::warning('Failed to upload line profile logo to CAMS OSS', [
+                'line_id' => $line->id,
+                'path' => $logoPath,
+                'error' => $e->getMessage(),
+            ]);
+
+            throw new RuntimeException(
+                'Could not upload business logo for WhatsApp. '.$e->getMessage()
+            );
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $profile
+     */
+    private function deleteLocalLogo(array $profile): void
+    {
+        $logoPath = trim((string) ($profile['logo_path'] ?? ''));
+        if ($logoPath === '' || preg_match('#^https?://#i', $logoPath) === 1) {
+            return;
+        }
+
+        Storage::disk('public')->delete($logoPath);
+    }
+
+    private function normalizeLogoPath(string $path): string
+    {
+        $path = ltrim(str_replace('\\', '/', $path), '/');
+        $path = preg_replace('#\.\./#', '', $path) ?? $path;
+
+        if (! str_starts_with($path, self::LOGO_DIRECTORY.'/')) {
+            abort(404);
+        }
+
+        return $path;
     }
 
     private function resolveWabaId(WhatsappLine $line): string

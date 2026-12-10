@@ -199,7 +199,7 @@ class LineProfileSyncTest extends TestCase
         ]);
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('No WABA ID on the WhatsApp line. Connect WhatsApp Business first.');
+        $this->expectExceptionMessage('No WABA ID on the WhatsApp Phone Number. Connect WhatsApp Business first.');
 
         app(LineProfileService::class)->syncFromProvider($line);
     }
@@ -251,6 +251,54 @@ class LineProfileSyncTest extends TestCase
 
         $line->refresh();
         $this->assertSame('hello@acme.test', $line->profile['email'] ?? null);
+    }
+
+    public function test_logo_preview_uses_stream_route_not_public_storage(): void
+    {
+        $service = app(LineProfileService::class);
+        $path = 'line-profiles/1/logo.png';
+
+        $url = $service->logoPreviewUrl($path);
+
+        $this->assertNotNull($url);
+        $this->assertStringContainsString('/profile/integration/logos/', $url);
+        $this->assertStringNotContainsString('/storage/', $url);
+        $this->assertSame(
+            'https://cdn.example.test/logo.png',
+            $service->logoPreviewUrl('https://cdn.example.test/logo.png')
+        );
+    }
+
+    public function test_edit_page_shows_uploaded_logo_via_stream_route(): void
+    {
+        $line = WhatsappLine::factory()->connected()->defaultLine()->create([
+            'profile' => [
+                'email' => 'hello@acme.test',
+                'website' => 'https://acme.test',
+                'address' => 'Delhi',
+                'description' => 'We sell things',
+            ],
+        ]);
+
+        $logoPath = 'line-profiles/'.$line->id.'/biz.png';
+        // Write to the real tenant public disk (Storage::fake is rebound by tenancy middleware).
+        \Illuminate\Support\Facades\Storage::disk('public')->put($logoPath, 'fake-image-bytes');
+        $line->forceFill([
+            'profile' => array_merge($line->profile ?? [], ['logo_path' => $logoPath]),
+        ])->save();
+
+        try {
+            $this->actingAsTenantUser()
+                ->get(route('profile.integration.connected', $line))
+                ->assertOk()
+                ->assertSee(route('profile.integration.logos.show', ['path' => $logoPath], false), false);
+
+            $this->actingAsTenantUser()
+                ->get(route('profile.integration.logos.show', ['path' => $logoPath]))
+                ->assertOk();
+        } finally {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($logoPath);
+        }
     }
 
     public function test_outbound_fails_when_cams_not_configured(): void
