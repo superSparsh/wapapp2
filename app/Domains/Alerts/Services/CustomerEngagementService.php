@@ -37,7 +37,7 @@ class CustomerEngagementService
         ];
 
         $manualTest = $dryRun || ($overrideEmails !== null && $overrideEmails !== []);
-        if (! (bool) config('operational-alerts.customer_engagement.enabled', false) && ! $manualTest) {
+        if (! (bool) config('operational-alerts.customer_engagement.enabled', true) && ! $manualTest) {
             $result['skipped']++;
 
             return $result;
@@ -53,7 +53,7 @@ class CustomerEngagementService
 
             $emails = $overrideEmails !== null && $overrideEmails !== []
                 ? $overrideEmails
-                : $this->ownerEmails();
+                : $this->recipientEmails();
 
             $emails = $this->filterExcludedEmails($emails);
             if ($emails === []) {
@@ -233,11 +233,11 @@ class CustomerEngagementService
 
         $emails = $overrideEmails !== null && $overrideEmails !== []
             ? $overrideEmails
-            : $this->ownerEmails();
+            : $this->recipientEmails();
         $emails = $this->filterExcludedEmails($emails);
 
         if ($emails === []) {
-            return ['ok' => false, 'message' => 'No eligible owner email found for this customer.'];
+            return ['ok' => false, 'message' => 'No eligible recipient email found for this customer.'];
         }
 
         $company = (string) ($tenant->company_name ?: $tenant->name ?: $tenant->id);
@@ -407,6 +407,19 @@ class CustomerEngagementService
 
             $fresh->forceFill(['settings' => $settings])->save();
         });
+    }
+
+    /**
+     * Owner email + optional env notify list (CUSTOMER_ENGAGEMENT_NOTIFY_EMAILS).
+     *
+     * @return list<string>
+     */
+    private function recipientEmails(): array
+    {
+        return array_values(array_unique(array_filter(array_merge(
+            $this->ownerEmails(),
+            (array) config('operational-alerts.customer_engagement.notify_emails', []),
+        ))));
     }
 
     /** @return list<string> */

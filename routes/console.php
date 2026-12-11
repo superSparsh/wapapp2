@@ -75,8 +75,7 @@ Schedule::command(WhatsAppHealthSnapshotCommand::class)->dailyAt('01:00');
 Schedule::command(SyncPhoneQualityAndNotifyCommand::class)->dailyAt('00:30');
 Schedule::command(WhatsAppHealthDigestCommand::class)->dailyAt('07:30');
 Schedule::command(SendPlanExpirationAlertsCommand::class)->dailyAt('00:30');
-// Customer engagement: manual / admin only until tested.
-// Re-enable later: Schedule::command(\App\Domains\Alerts\Console\Commands\SendCustomerEngagementCommand::class)->dailyAt('10:00');
+Schedule::command(\App\Domains\Alerts\Console\Commands\SendCustomerEngagementCommand::class)->dailyAt('10:00');
 Schedule::command(SendAccountExpirationReportCommand::class)->monthlyOn(1, '03:30');
 Schedule::command(SendCalendarRemindersCommand::class)->everyFiveMinutes();
 Schedule::command(SyncMetaPricingCommand::class)->dailyAt('03:00');

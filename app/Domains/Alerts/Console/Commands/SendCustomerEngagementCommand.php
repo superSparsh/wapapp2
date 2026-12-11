@@ -27,7 +27,7 @@ class SendCustomerEngagementCommand extends Command
         $overrideEmails = $this->parseEmails((string) $this->option('to'));
         $force = (bool) $this->option('force') || $overrideEmails !== [];
         $manualTest = $dryRun || $overrideEmails !== [];
-        $enabled = (bool) config('operational-alerts.customer_engagement.enabled', false);
+        $enabled = (bool) config('operational-alerts.customer_engagement.enabled', true);
 
         if (! $enabled && ! $manualTest) {
             $this->warn('Customer engagement automation is off (CUSTOMER_ENGAGEMENT_EMAILS_ENABLED=false).');

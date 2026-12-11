@@ -102,7 +102,7 @@ return [
     | Email-only for now. Weekly until usage resumes.
     */
     'customer_engagement' => [
-        'enabled' => (bool) env('CUSTOMER_ENGAGEMENT_EMAILS_ENABLED', false),
+        'enabled' => (bool) env('CUSTOMER_ENGAGEMENT_EMAILS_ENABLED', true),
         'schedule_url' => env(
             'CUSTOMER_ENGAGEMENT_SCHEDULE_URL',
             'https://calendly.com/tekpro-connect/25min'
@@ -111,6 +111,11 @@ return [
         'quiet_days' => (int) env('CUSTOMER_ENGAGEMENT_QUIET_DAYS', 15),
         'inactive_days' => (int) env('CUSTOMER_ENGAGEMENT_INACTIVE_DAYS', 30),
         'followup_days' => (int) env('CUSTOMER_ENGAGEMENT_FOLLOWUP_DAYS', 7),
+        // Extra recipients (admins / ops) in addition to the customer owner. Comma-separated.
+        'notify_emails' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', (string) env('CUSTOMER_ENGAGEMENT_NOTIFY_EMAILS', ''))
+        ))),
         'excluded_emails' => array_values(array_filter(array_map(
             'trim',
             explode(',', (string) env('CUSTOMER_ENGAGEMENT_EXCLUDED_EMAILS', ''))
