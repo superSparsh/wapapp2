@@ -40,13 +40,13 @@
   @once
     <div
       id="automation-ai-create-modal"
-      class="fixed inset-0 z-50 hidden items-end justify-center bg-overlay p-0 sm:items-center sm:p-4"
+      class="fixed inset-0 z-50 hidden items-center justify-center bg-overlay px-4 py-12 sm:px-6 sm:py-16"
       role="dialog"
       aria-modal="true"
       aria-labelledby="automation-ai-create-title"
       data-modal
     >
-      <div class="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[20px] bg-elevated p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:max-h-[88vh] sm:rounded-2xl sm:p-7 sm:pb-7">
+      <div class="relative flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-elevated px-5 py-7 pb-[max(1.75rem,env(safe-area-inset-bottom))] shadow-xl sm:px-8 sm:py-8">
         <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" aria-hidden="true"></div>
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
@@ -64,10 +64,6 @@
         </div>
 
         <div class="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-          <div class="flex flex-col gap-2">
-            <p class="text-sm font-semibold text-text-body">Try an example</p>
-            <div class="flex flex-col gap-2" data-automation-ai-examples></div>
-          </div>
           <div class="flex flex-col gap-1.5">
             <label for="automation-ai-prompt" class="text-sm font-semibold text-text-body">Your prompt (English)</label>
             <textarea
@@ -79,6 +75,10 @@
               data-automation-ai-placeholder
             ></textarea>
             <p id="automation-ai-wordcount" class="text-xs text-text-muted">0 / 400 words</p>
+          </div>
+          <div class="flex flex-col gap-2">
+            <p class="text-sm font-semibold text-text-body">Try an example</p>
+            <div class="flex flex-col gap-2" data-automation-ai-examples></div>
           </div>
           <p id="automation-ai-error" class="hidden rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700"></p>
           <p id="automation-ai-status" class="hidden text-sm text-text-muted"></p>

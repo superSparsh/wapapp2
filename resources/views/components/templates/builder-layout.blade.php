@@ -101,8 +101,8 @@
       <x-ui.validation-errors class="max-w-[854px]" />
 
       <div class="flex flex-col gap-8">
-        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
-          <div class="flex min-w-0 flex-col gap-3 lg:col-span-4">
+        <div @class(['template-identity-row', 'template-identity-row--with-type' => ! $hideTemplateType])>
+          <div class="template-identity-row__name flex min-w-0 flex-col gap-2">
             <label for="template_name" class="fd-label">
               Template Name
               @if ($editableName)
@@ -133,7 +133,7 @@
             @endif
           </div>
 
-          <div class="flex min-w-0 flex-col gap-3 lg:col-span-3">
+          <div class="template-identity-row__category flex min-w-0 flex-col gap-2">
             <label for="template_category" class="fd-label">
               Category
               @if ($editableMeta)
@@ -162,7 +162,7 @@
             @endif
           </div>
 
-          <div @class(['flex min-w-0 flex-col gap-3', 'lg:col-span-5' => $hideTemplateType, 'lg:col-span-3' => ! $hideTemplateType])>
+          <div class="template-identity-row__language flex min-w-0 flex-col gap-2">
             <label for="template_language" class="fd-label">
               Language
               @if ($editableMeta)
@@ -195,7 +195,7 @@
               <input type="hidden" id="template_type" name="template_type" form="{{ $identityForm }}" value="{{ $displayType === 'auto_response' ? 'auto_response' : 'regular' }}">
             @endif
           @else
-            <div class="flex min-w-0 flex-col gap-3 lg:col-span-2">
+            <div class="template-identity-row__type flex min-w-0 flex-col gap-2">
               <label for="template_type" class="fd-label">
                 Type
                 @if ($editableMeta)

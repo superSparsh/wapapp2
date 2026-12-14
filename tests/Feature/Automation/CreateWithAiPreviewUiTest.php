@@ -67,7 +67,7 @@ class CreateWithAiPreviewUiTest extends TestCase
             ->assertOk()
             ->assertSee('Create with AI', false)
             ->assertSee('Try an example', false)
-            ->assertSee('max-w-3xl', false)
+            ->assertSee('max-w-4xl', false)
             ->assertSee('Dental clinic welcome bot', false);
 
         $this->actingAsTenantUser()
