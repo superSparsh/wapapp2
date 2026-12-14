@@ -46,7 +46,7 @@
       aria-labelledby="automation-ai-create-title"
       data-modal
     >
-      <div class="relative w-full max-w-md rounded-t-[20px] bg-elevated p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:rounded-xl sm:p-6 sm:pb-6">
+      <div class="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-t-[20px] bg-elevated p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:max-h-[88vh] sm:rounded-2xl sm:p-7 sm:pb-7">
         <div class="mx-auto mb-3 h-1 w-10 rounded-full bg-border sm:hidden" aria-hidden="true"></div>
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
@@ -63,14 +63,18 @@
           >&times;</button>
         </div>
 
-        <div class="mt-4 flex flex-col gap-4">
+        <div class="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+          <div class="flex flex-col gap-2">
+            <p class="text-sm font-semibold text-text-body">Try an example</p>
+            <div class="flex flex-col gap-2" data-automation-ai-examples></div>
+          </div>
           <div class="flex flex-col gap-1.5">
             <label for="automation-ai-prompt" class="text-sm font-semibold text-text-body">Your prompt (English)</label>
             <textarea
               id="automation-ai-prompt"
-              rows="6"
+              rows="10"
               maxlength="3500"
-              class="w-full rounded-lg border border-divider bg-surface px-4 py-3 text-sm text-text-body outline-none focus:border-green-500"
+              class="min-h-[220px] w-full rounded-lg border border-divider bg-surface px-4 py-3 text-sm leading-6 text-text-body outline-none focus:border-green-500"
               placeholder="Describe what you want to create..."
               data-automation-ai-placeholder
             ></textarea>
@@ -128,23 +132,88 @@
         var submitting = false;
         var maxWords = 400;
         var endpoint = @json(route('automation.ai-create'));
+        var examplesEl = modal ? modal.querySelector('[data-automation-ai-examples]') : null;
         var copyByType = {
           chatbot: {
             title: 'Create chatbot with AI',
             subtitle: 'Describe your chatbot in English. We will draft the conversation flow and open the editor.',
-            placeholder: 'Example: I run a dental clinic in Pune. Welcome new patients, show buttons for Appointment, Pricing, and Emergency, ask for name and preferred time, then confirm that a teammate will call back.'
+            placeholder: 'Example: I run a dental clinic in Pune. Welcome new patients, show buttons for Appointment, Pricing, and Emergency, ask for name and preferred time, then confirm that a teammate will call back.',
+            examples: [
+              {
+                label: 'Dental clinic welcome bot',
+                prompt: 'I run a dental clinic in Pune. Welcome new patients, show buttons for Appointment, Pricing, and Emergency, ask for name and preferred time, then confirm that a teammate will call back.'
+              },
+              {
+                label: 'Restaurant order helper',
+                prompt: 'Create a restaurant chatbot. Greet the customer, offer buttons for Today menu, Book a table, and Talk to staff. For booking, ask date, time, and number of guests, then confirm the request.'
+              },
+              {
+                label: 'Real estate lead qualifier',
+                prompt: 'Build a real estate chatbot. Ask whether the customer wants to buy or rent, then ask budget and preferred location, collect name and phone, and say an agent will share matching properties.'
+              }
+            ]
           },
           drip: {
             title: 'Create drip campaign with AI',
             subtitle: 'Describe your drip sequence in English. We will draft timed messages and open the designer.',
-            placeholder: 'Example: Welcome new subscribers, wait 1 day, send a product tip, wait 2 days, then send a soft offer to book a demo.'
+            placeholder: 'Example: Welcome new subscribers, wait 1 day, send a product tip, wait 2 days, then send a soft offer to book a demo.',
+            examples: [
+              {
+                label: 'New subscriber welcome series',
+                prompt: 'Welcome new subscribers, wait 1 day, send a product tip, wait 2 days, then send a soft offer to book a demo.'
+              },
+              {
+                label: 'Abandoned enquiry follow-up',
+                prompt: 'When someone asks about pricing and does not reply, send a reminder after 1 day, a short case study after 3 days, and a final offer to schedule a call after 7 days.'
+              },
+              {
+                label: 'Post-purchase care sequence',
+                prompt: 'After a purchase, send a thank-you message immediately, a usage tip after 2 days, and a feedback request after 7 days.'
+              }
+            ]
           },
           flow: {
             title: 'Create WhatsApp Flow with AI',
             subtitle: 'Describe the form in English. We will draft screens and open the flow editor.',
-            placeholder: 'Example: Lead form for a coaching business. Ask interest, then collect name, email, and phone, then a thank-you confirmation screen.'
+            placeholder: 'Example: Lead form for a coaching business. Ask interest, then collect name, email, and phone, then a thank-you confirmation screen.',
+            examples: [
+              {
+                label: 'Coaching lead form',
+                prompt: 'Lead form for a coaching business. Ask interest, then collect name, email, and phone, then a thank-you confirmation screen.'
+              },
+              {
+                label: 'Appointment request form',
+                prompt: 'Appointment request flow. First screen asks service type, second screen collects preferred date and time, third screen collects name and phone, last screen confirms the request.'
+              },
+              {
+                label: 'Feedback survey',
+                prompt: 'Customer feedback flow. Ask overall rating, then what went well, then what can improve, then thank the customer for the feedback.'
+              }
+            ]
           }
         };
+
+        function renderExamples(type) {
+          if (!examplesEl) return;
+          var copy = copyByType[type] || copyByType.chatbot;
+          var examples = copy.examples || [];
+          examplesEl.innerHTML = '';
+          examples.forEach(function (example) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'rounded-lg border border-divider bg-surface px-3 py-2.5 text-left text-sm text-text-body transition-colors hover:border-green-500 hover:bg-green-50';
+            button.setAttribute('data-automation-ai-example', example.prompt);
+            var title = document.createElement('span');
+            title.className = 'block font-semibold text-text-primary';
+            title.textContent = example.label;
+            var body = document.createElement('span');
+            body.className = 'mt-0.5 block text-xs leading-5 text-text-muted';
+            body.textContent = example.prompt;
+            button.appendChild(title);
+            button.appendChild(body);
+            examplesEl.appendChild(button);
+          });
+        }
 
         function csrfToken() {
           var meta = document.querySelector('meta[name="csrf-token"]');
@@ -235,6 +304,7 @@
             promptEl.value = '';
             promptEl.setAttribute('placeholder', copy.placeholder);
           }
+          renderExamples(activeType);
           setError('');
           setStatus('');
           setLoading(false);
@@ -246,6 +316,14 @@
           var openBtn = event.target.closest('[data-automation-ai-open]');
           if (openBtn) {
             openFor(openBtn.getAttribute('data-automation-ai-type') || 'chatbot');
+            return;
+          }
+
+          var exampleBtn = event.target.closest('[data-automation-ai-example]');
+          if (exampleBtn && promptEl) {
+            promptEl.value = exampleBtn.getAttribute('data-automation-ai-example') || '';
+            updateWordCount();
+            promptEl.focus();
             return;
           }
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Admin\Http\Middleware\EnsureAdminIsActive;
+use App\Domains\Admin\Http\Middleware\EnsureCustomerModuleVisible;
 use App\Domains\Admin\Http\Middleware\EnsureCustomerSiteAvailable;
 use App\Domains\Admin\Services\ModuleErrorRecorder;
 use App\Domains\Alerts\Console\Commands\SendAccountExpirationReportCommand;
@@ -149,6 +150,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 AuthenticateSession::class,
                 EnsureTenantAccountAccessible::class,
                 EnsureCustomerSiteAvailable::class,
+                EnsureCustomerModuleVisible::class,
                 LogTeamMemberMutations::class,
             ],
         );

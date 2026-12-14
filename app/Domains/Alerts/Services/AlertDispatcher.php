@@ -685,7 +685,9 @@ class AlertDispatcher
             $listName = $configured;
         }
 
-        $rawLanguage = trim((string) ($template->language ?? ''));
+        $rawLanguage = \App\Domains\Templates\Support\TemplateDisplayLanguageCatalog::hasDisplayLanguage($template)
+            ? \App\Domains\Templates\Support\TemplateDisplayLanguageCatalog::PROVIDER_LANGUAGE
+            : trim((string) ($template->language ?? ''));
 
         if ($code === null && $listName === null) {
             return [

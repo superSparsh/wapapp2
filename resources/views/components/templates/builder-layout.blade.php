@@ -2,6 +2,7 @@
 
 @php
   use App\Domains\Templates\Support\TemplateCategoryCatalog;
+  use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
   use App\Domains\Templates\Support\TemplateLanguageCatalog;
 
   $meta = $payload['meta'] ?? [];
@@ -16,7 +17,11 @@
   $displayName = old('name', $template?->name ?? $meta['name'] ?? '');
   $storedCategory = $isSetupComplete ? ($template?->category ?? 'MARKETING') : ($meta['category'] ?: 'MARKETING');
   $displayCategory = old('category', TemplateCategoryCatalog::uiCategory((string) $storedCategory, is_array($payload) ? $payload : []));
+  $showDisplayLanguages = TemplateDisplayLanguageCatalog::enabled();
   $displayLanguage = old('language', $isSetupComplete ? ($template?->language ?? 'en_GB') : ($meta['language'] ?: 'en_GB'));
+  if ($showDisplayLanguages) {
+      $displayLanguage = TemplateDisplayLanguageCatalog::selectedCode($template, old('language'));
+  }
   $displayType = old('template_type', $meta['template_type'] ?? 'regular');
   $templateName = $template?->name ?: ($meta['name'] ?? 'Template Name');
   $category = TemplateCategoryCatalog::uiCategory(
@@ -25,6 +30,7 @@
   );
   $language = $template?->language ?: ($meta['language'] ?? 'en_GB');
   $templateType = $meta['template_type'] ?? 'regular';
+  $hideTemplateType = \App\Domains\Automation\Support\AutomationAiCreateGate::allows();
   $headerType = $payload['header']['type'] ?? 'none';
   $previewDefaults = array_replace([
     'header_type' => $headerType,
@@ -156,7 +162,7 @@
             @endif
           </div>
 
-          <div class="flex min-w-0 flex-col gap-3 lg:col-span-3">
+          <div @class(['flex min-w-0 flex-col gap-3', 'lg:col-span-5' => $hideTemplateType, 'lg:col-span-3' => ! $hideTemplateType])>
             <label for="template_language" class="fd-label">
               Language
               @if ($editableMeta)
@@ -166,39 +172,51 @@
             @if ($editableMeta)
               <div data-validate-field>
                 <x-ui.select id="template_language" name="language" form="{{ $identityForm }}" variant="default" class="w-full" required>
-                  <option value="en_GB" @selected($displayLanguage === 'en_GB')>English (UK)</option>
-                  <option value="en_US" @selected($displayLanguage === 'en_US')>English (US)</option>
+                  @if ($showDisplayLanguages)
+                    @foreach (TemplateDisplayLanguageCatalog::options() as $languageCode => $languageLabel)
+                      <option value="{{ $languageCode }}" @selected($displayLanguage === $languageCode)>{{ $languageLabel }}</option>
+                    @endforeach
+                  @else
+                    <option value="en_GB" @selected($displayLanguage === 'en_GB')>English (UK)</option>
+                    <option value="en_US" @selected($displayLanguage === 'en_US')>English (US)</option>
+                  @endif
                 </x-ui.select>
                 <x-ui.field-error field="language" />
               </div>
             @else
               <div class="fd-input w-full rounded-xl border border-solid border-border bg-elevated p-3.5 text-text-muted">
-                {{ TemplateLanguageCatalog::label($language) }}
+                {{ $showDisplayLanguages && $template ? TemplateDisplayLanguageCatalog::labelForTemplate($template) : TemplateLanguageCatalog::label($language) }}
               </div>
             @endif
           </div>
 
-          <div class="flex min-w-0 flex-col gap-3 lg:col-span-2">
-            <label for="template_type" class="fd-label">
-              Type
-              @if ($editableMeta)
-                <span class="text-[red]">*</span>
-              @endif
-            </label>
+          @if ($hideTemplateType)
             @if ($editableMeta)
-              <div data-validate-field>
-                <x-ui.select id="template_type" name="template_type" form="{{ $identityForm }}" variant="default" class="w-full" required>
-                  <option value="regular" @selected($displayType === 'regular')>Regular</option>
-                  <option value="auto_response" @selected($displayType === 'auto_response')>Auto Response</option>
-                </x-ui.select>
-                <x-ui.field-error field="template_type" />
-              </div>
-            @else
-              <div class="fd-input w-full rounded-xl border border-solid border-border bg-elevated p-3.5 text-text-muted">
-                {{ $templateType === 'auto_response' ? 'Auto Response' : 'Regular' }}
-              </div>
+              <input type="hidden" id="template_type" name="template_type" form="{{ $identityForm }}" value="{{ $displayType === 'auto_response' ? 'auto_response' : 'regular' }}">
             @endif
-          </div>
+          @else
+            <div class="flex min-w-0 flex-col gap-3 lg:col-span-2">
+              <label for="template_type" class="fd-label">
+                Type
+                @if ($editableMeta)
+                  <span class="text-[red]">*</span>
+                @endif
+              </label>
+              @if ($editableMeta)
+                <div data-validate-field>
+                  <x-ui.select id="template_type" name="template_type" form="{{ $identityForm }}" variant="default" class="w-full" required>
+                    <option value="regular" @selected($displayType === 'regular')>Regular</option>
+                    <option value="auto_response" @selected($displayType === 'auto_response')>Auto Response</option>
+                  </x-ui.select>
+                  <x-ui.field-error field="template_type" />
+                </div>
+              @else
+                <div class="fd-input w-full rounded-xl border border-solid border-border bg-elevated p-3.5 text-text-muted">
+                  {{ $templateType === 'auto_response' ? 'Auto Response' : 'Regular' }}
+                </div>
+              @endif
+            </div>
+          @endif
         </div>
 
         <x-templates.builder-nav :active="$active" :template="$template" :setup-complete="$isSetupComplete" :builder-steps="$builderSteps ?? null" />

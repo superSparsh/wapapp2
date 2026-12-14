@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Chatbot\Services;
 
 use App\Domains\Templates\Enums\TemplateStatus;
+use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
 use App\Models\AiBot;
 use App\Models\ChatbotFlow;
 use App\Models\InteractiveMessage;
@@ -79,7 +80,9 @@ class ChatbotBuilderDataService
             'template_code' => $providerCode,
             'code' => $providerCode,
             'category' => $template->category,
-            'language' => $template->language,
+            'language' => TemplateDisplayLanguageCatalog::hasDisplayLanguage($template)
+                ? TemplateDisplayLanguageCatalog::PROVIDER_LANGUAGE
+                : $template->language,
             'template_type' => $payload['meta']['template_type'] ?? 'regular',
             'actual_body' => $body,
             'body' => $body,

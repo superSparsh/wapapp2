@@ -12,6 +12,7 @@ use App\Domains\Campaigns\Services\CampaignVariableGridService;
 use App\Domains\Templates\Enums\TemplateStatus;
 use App\Domains\Templates\Services\TemplatePreviewService;
 use App\Domains\Templates\Support\CamsTemplateIdentity;
+use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
 use App\Enums\CampaignStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
@@ -294,7 +295,7 @@ class CampaignCreateController extends Controller
             'debug' => [
                 'template_id' => $template->id,
                 'template_code' => $message->metadata['template_code'] ?? $template->code,
-                'language_sent' => CamsTemplateIdentity::language($template->language),
+                'language_sent' => TemplateDisplayLanguageCatalog::providerLanguage($template),
                 'language_on_template' => $template->language,
                 'from' => $line->phone,
                 'cust_space_id' => $line->alibaba_cust_space_id,

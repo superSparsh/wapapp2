@@ -7,6 +7,7 @@ namespace App\Domains\Templates\Services;
 use App\Domains\Templates\Enums\TemplateSource;
 use App\Domains\Templates\Enums\TemplateStatus;
 use App\Domains\Templates\Support\CamsTemplateIdentity;
+use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
 use App\Domains\Templates\Support\TemplateCategoryCatalog;
 use App\Domains\WhatsApp\Services\AlibabaCamsClient;
 use App\Domains\WhatsApp\Support\CamsErrorPresenter;
@@ -194,7 +195,7 @@ class TemplateSyncService
 
         try {
             $params = ['CustSpaceId' => $line->alibaba_cust_space_id];
-            $language = CamsTemplateIdentity::language($template->language);
+            $language = TemplateDisplayLanguageCatalog::providerLanguage($template);
 
             if ($providerCode) {
                 $params['TemplateCode'] = $providerCode;

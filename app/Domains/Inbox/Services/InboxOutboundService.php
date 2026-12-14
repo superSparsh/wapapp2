@@ -13,6 +13,7 @@ use App\Domains\Inbox\Support\InboxConversationWrites;
 use App\Domains\Templates\Services\TemplatePreviewService;
 use App\Domains\Templates\Services\TemplateRegistryService;
 use App\Domains\Templates\Support\CamsTemplateIdentity;
+use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
 use App\Domains\Templates\Support\TemplateVariableSyntax;
 use App\Domains\WhatsApp\Services\AlibabaCamsClient;
 use App\Enums\MessageDirection;
@@ -215,9 +216,11 @@ class InboxOutboundService
 
         $templateParams = $this->flattenTemplateParams($templateParams);
         $templateParams = $this->mergeAutoTemplateParams($conversation, $template, $templateParams);
-        $resolvedLanguage = CamsTemplateIdentity::language(
-            $language ?? $template?->language ?? config('whatsapp.alibaba.default_language', 'en_GB'),
-        );
+        $resolvedLanguage = $template instanceof Template && TemplateDisplayLanguageCatalog::hasDisplayLanguage($template)
+            ? TemplateDisplayLanguageCatalog::PROVIDER_LANGUAGE
+            : CamsTemplateIdentity::language(
+                $language ?? $template?->language ?? config('whatsapp.alibaba.default_language', 'en_GB'),
+            );
 
         $display = $this->resolveTemplateDisplay(
             $providerCode,

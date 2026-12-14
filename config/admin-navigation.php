@@ -66,9 +66,10 @@ return [
         'label' => 'Settings',
         'route' => 'admin.settings.index',
         'icon' => 'star',
-        'matches' => ['admin.settings.*', 'admin.maintenance.*', 'admin.tittu-gateway.*', 'admin.dpdp-readiness', 'admin.legal.*', 'admin.rights-requests.*'],
+        'matches' => ['admin.settings.*', 'admin.customer-modules.*', 'admin.maintenance.*', 'admin.tittu-gateway.*', 'admin.dpdp-readiness', 'admin.legal.*', 'admin.rights-requests.*'],
         'children' => [
             ['label' => 'All settings', 'route' => 'admin.settings.index', 'matches' => []],
+            ['label' => 'Customer modules', 'route' => 'admin.customer-modules.index', 'matches' => ['admin.customer-modules.*']],
             ['label' => 'Maintenance mode', 'route' => 'admin.maintenance.edit', 'matches' => []],
             ['label' => 'Payment gateways', 'route' => 'admin.payment-gateways.edit', 'matches' => []],
             ['label' => 'OAuth', 'route' => 'admin.oauth.edit', 'matches' => []],

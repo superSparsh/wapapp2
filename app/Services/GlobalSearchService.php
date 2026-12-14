@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Domains\Admin\Services\CustomerModuleAccessService;
 use App\Domains\Inbox\Services\InboxQueryService;
 use App\Domains\Inbox\Services\InboxService;
 use App\Domains\Team\Support\TeamActor;
@@ -68,7 +69,11 @@ class GlobalSearchService
     private function navigationItems(): array
     {
         $items = [];
-        $navigation = TeamNavigation::items(TeamActor::teamMember());
+        $moduleAccess = app(CustomerModuleAccessService::class);
+        $navigation = $moduleAccess->filterNavItems(
+            TeamNavigation::items(TeamActor::teamMember()),
+            $moduleAccess->currentTenantId(),
+        );
 
         foreach ($navigation as $entry) {
             if (! empty($entry['children'])) {
@@ -107,6 +112,11 @@ class GlobalSearchService
         $member = TeamActor::teamMember();
 
         if ($member !== null && ! TeamPermissions::isEnabled($member->permissions, 'inbox_read')) {
+            return [];
+        }
+
+        $moduleAccess = app(CustomerModuleAccessService::class);
+        if (! $moduleAccess->visibleForTenant('inbox', $moduleAccess->currentTenantId())) {
             return [];
         }
 

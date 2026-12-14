@@ -9,6 +9,7 @@ use App\Domains\Inbox\Services\InboxOutboundService;
 use App\Domains\Templates\Enums\TemplateSource;
 use App\Domains\Templates\Enums\TemplateStatus;
 use App\Domains\Templates\Support\CamsTemplateIdentity;
+use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
 use App\Domains\Templates\Support\TemplateCatalogCache;
 use App\Domains\Templates\Support\TemplateCategoryCatalog;
 use App\Domains\Templates\Support\VariableActorContext;
@@ -92,7 +93,9 @@ class TemplateRegistryService
                     'uid' => $template->uuid,
                     'code' => $sendCode,
                     'name' => $template->name,
-                    'language' => $template->language,
+                    'language' => TemplateDisplayLanguageCatalog::hasDisplayLanguage($template)
+                        ? TemplateDisplayLanguageCatalog::PROVIDER_LANGUAGE
+                        : $template->language,
                     'category' => $template->category,
                     'variables' => $variables,
                     'sendable' => $providerCode !== null || CamsTemplateIdentity::isProviderCode($sendCode),

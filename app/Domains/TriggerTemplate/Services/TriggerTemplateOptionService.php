@@ -7,6 +7,7 @@ namespace App\Domains\TriggerTemplate\Services;
 use App\Domains\Templates\Enums\TemplateStatus;
 use App\Domains\Templates\Services\TemplatePreviewService;
 use App\Domains\Templates\Support\CamsTemplateIdentity;
+use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
 use App\Models\MailList;
 use App\Models\Template;
 use Illuminate\Support\Collection;
@@ -54,7 +55,9 @@ class TriggerTemplateOptionService
                 return [
                     'code' => $sendCode,
                     'name' => (string) $template->name,
-                    'language' => (string) $template->language,
+                    'language' => TemplateDisplayLanguageCatalog::hasDisplayLanguage($template)
+                        ? TemplateDisplayLanguageCatalog::PROVIDER_LANGUAGE
+                        : (string) $template->language,
                     'category' => (string) $template->category,
                     'variables' => collect($this->previewService->variablesForTemplate($template))
                         ->map(fn (array $variable): string => trim((string) ($variable['name'] ?? '')))

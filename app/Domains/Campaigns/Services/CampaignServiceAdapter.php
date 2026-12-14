@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Campaigns\Services;
 
+use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
 use App\Models\Campaign;
 use App\Models\CampaignWebhook;
 use App\Models\Template;
@@ -202,7 +203,9 @@ class CampaignServiceAdapter
             $template = Template::query()->find($templateId);
             if ($template !== null) {
                 $vars['template_code'] = $template->code ?: ($vars['template_code'] ?? null);
-                $vars['language'] = $template->language ?: ($vars['language'] ?? 'en_GB');
+                $vars['language'] = TemplateDisplayLanguageCatalog::hasDisplayLanguage($template)
+                    ? TemplateDisplayLanguageCatalog::PROVIDER_LANGUAGE
+                    : ($template->language ?: ($vars['language'] ?? 'en_GB'));
             }
         }
 

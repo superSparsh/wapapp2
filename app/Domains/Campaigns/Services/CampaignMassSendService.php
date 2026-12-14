@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Campaigns\Services;
 
 use App\Domains\Templates\Support\CamsTemplateIdentity;
+use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
 use App\Domains\WhatsApp\Services\AlibabaCamsClient;
 use App\Domains\Webhooks\Services\WhatsappLineRegistryService;
 use App\Enums\CampaignRecipientStatus;
@@ -59,7 +60,7 @@ class CampaignMassSendService
         $batchSize = min(1000, max(1, (int) config('campaigns.mass_batch_size', 1000)));
         $accepted = 0;
         $from = $this->formatPhone((string) $line->phone);
-        $language = CamsTemplateIdentity::language($template->language);
+        $language = TemplateDisplayLanguageCatalog::providerLanguage($template);
 
         CampaignRecipient::query()
             ->where('campaign_id', $campaign->id)

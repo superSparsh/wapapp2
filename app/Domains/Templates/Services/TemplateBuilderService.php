@@ -10,6 +10,7 @@ use App\Domains\Templates\Enums\VariableDataType;
 use App\Domains\Templates\Enums\VariableType;
 use App\Domains\Templates\Jobs\SubmitTemplateJob;
 use App\Domains\Templates\Support\TemplateCategoryCatalog;
+use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
 use App\Domains\Templates\Support\TemplateNameValidator;
 use App\Domains\Templates\Support\TemplateVariableSyntax;
 use App\Domains\Templates\Support\VariableActorContext;
@@ -172,7 +173,13 @@ class TemplateBuilderService
 
                 $template->name = $requestedName;
                 $template->category = $storedCategory;
-                $template->language = (string) ($stepData['language'] ?? $template->language);
+                $requestedLanguage = (string) ($stepData['language'] ?? $template->language);
+                if (TemplateDisplayLanguageCatalog::enabled() && TemplateDisplayLanguageCatalog::isValid($requestedLanguage)) {
+                    $payload['meta']['display_language'] = $requestedLanguage;
+                    $template->language = TemplateDisplayLanguageCatalog::PROVIDER_LANGUAGE;
+                } else {
+                    $template->language = $requestedLanguage;
+                }
                 // Never store the local name as Alibaba TemplateCode
 
                 $payload['meta']['name'] = $template->name;

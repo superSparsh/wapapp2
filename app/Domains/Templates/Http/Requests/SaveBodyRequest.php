@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domains\Templates\Http\Requests;
 
 use App\Domains\Templates\Support\TemplateCategoryCatalog;
+use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
 use App\Domains\Templates\Support\TemplateNameValidator;
 use App\Models\Template;
 use Illuminate\Foundation\Http\FormRequest;
@@ -33,7 +34,11 @@ class SaveBodyRequest extends FormRequest
             $rules = array_merge($rules, [
                 'name' => ['required', 'string', 'max:255', 'regex:/^[a-z0-9_]+$/'],
                 'category' => ['required', 'string', Rule::in($categories)],
-                'language' => ['required', 'string', Rule::in(['en_GB', 'en_US'])],
+                'language' => ['required', 'string', Rule::in(
+                    TemplateDisplayLanguageCatalog::enabled()
+                        ? array_keys(TemplateDisplayLanguageCatalog::options())
+                        : ['en_GB', 'en_US']
+                )],
                 'template_type' => ['required', 'in:regular,auto_response'],
             ]);
         }

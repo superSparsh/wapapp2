@@ -52,6 +52,7 @@ class TemplateCatalogPresenter
                     'created_at' => $template->created_at?->format('Y-m-d h:i A') ?? '-',
                     'type' => $isRegular ? 'Regular' : 'Draft',
                     'type_variant' => $isRegular ? 'fd-type' : 'fd-draft',
+                    'language_label' => TemplateDisplayLanguageCatalog::labelForTemplate($template),
                     'category' => TemplateCategoryCatalog::listLabel(
                         (string) $template->category,
                         is_array($template->payload) ? $template->payload : []

@@ -9,6 +9,8 @@
             : []);
 
     $teamItems = LineContextGate::filterUserPanelItems($teamItems);
+    $moduleAccess = app(\App\Domains\Admin\Services\CustomerModuleAccessService::class);
+    $teamItems = $moduleAccess->filterNavItems($teamItems, $moduleAccess->currentTenantId());
 
     $iconMap = [
         'smart-home' => 'smart-home',

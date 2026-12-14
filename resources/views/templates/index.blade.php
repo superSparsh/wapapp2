@@ -137,6 +137,9 @@
                 <th class="fd-table-head w-[320px] p-2">Template Name</th>
                 <th class="fd-table-head p-2">Type</th>
                 @unless ($isFreeTab)
+                  @if (\App\Domains\Templates\Support\TemplateDisplayLanguageCatalog::enabled())
+                    <th class="fd-table-head p-2">Language</th>
+                  @endif
                   <th class="fd-table-head p-2">Category</th>
                   <th class="fd-table-head p-2">Status</th>
                 @endunless
@@ -202,6 +205,9 @@
                         :variant="$template['type_variant'] ?? 'fd-type'"
                       />
                     </td>
+                    @if (\App\Domains\Templates\Support\TemplateDisplayLanguageCatalog::enabled())
+                      <td class="fd-table-cell p-2">{{ $template['language_label'] ?? 'English (UK)' }}</td>
+                    @endif
                     <td class="p-2">
                       <x-ui.status-chip
                         :label="$template['category']"
@@ -270,7 +276,7 @@
                     </td>
                   </tr>
                 @empty
-                  <tr class="border-t border-divider bg-elevated"><td colspan="7" class="p-8 text-center text-sm text-text-muted">No templates found.</td></tr>
+                  <tr class="border-t border-divider bg-elevated"><td colspan="{{ \App\Domains\Templates\Support\TemplateDisplayLanguageCatalog::enabled() ? 8 : 7 }}" class="p-8 text-center text-sm text-text-muted">No templates found.</td></tr>
                 @endforelse
               @endif
             </tbody>

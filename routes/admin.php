@@ -16,6 +16,7 @@ use App\Domains\Admin\Http\Controllers\CountryPricingController;
 use App\Domains\Admin\Http\Controllers\CountryPricingLogController;
 use App\Domains\Admin\Http\Controllers\CurrencyController;
 use App\Domains\Admin\Http\Controllers\CustomerController;
+use App\Domains\Admin\Http\Controllers\CustomerModuleSettingsController;
 use App\Domains\Admin\Http\Controllers\CustomerEngagementController;
 use App\Domains\Admin\Http\Controllers\CustomerSubmissionController;
 use App\Domains\Admin\Http\Controllers\CustomerViewController;
@@ -148,6 +149,10 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
 
         Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
         Route::put('/settings', [SettingsController::class, 'update'])->name('settings.update');
+        Route::get('/customer-modules', [CustomerModuleSettingsController::class, 'index'])->name('customer-modules.index');
+        Route::put('/customer-modules/{module}', [CustomerModuleSettingsController::class, 'update'])->name('customer-modules.update');
+        Route::post('/customer-modules/{module}/reset', [CustomerModuleSettingsController::class, 'reset'])->name('customer-modules.reset');
+
         Route::get('/maintenance', [MaintenanceModeController::class, 'edit'])->name('maintenance.edit');
         Route::put('/maintenance', [MaintenanceModeController::class, 'update'])->name('maintenance.update');
 

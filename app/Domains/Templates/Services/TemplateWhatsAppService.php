@@ -9,6 +9,7 @@ use App\Domains\Templates\Enums\TemplateSource;
 use App\Domains\Templates\Enums\VariableDataType;
 use App\Domains\Templates\Support\CamsTemplateIdentity;
 use App\Domains\Templates\Support\TemplateCategoryCatalog;
+use App\Domains\Templates\Support\TemplateDisplayLanguageCatalog;
 use App\Domains\Templates\Support\TemplateVariableSyntax;
 use App\Domains\Templates\Support\WhatsAppTextFormatter;
 use App\Domains\WhatsApp\Services\AlibabaCamsClient;
@@ -99,7 +100,7 @@ class TemplateWhatsAppService
             ]);
             $response = $this->camsClient->createChatappTemplate(
                 $name,
-                CamsTemplateIdentity::language($template->language),
+                TemplateDisplayLanguageCatalog::providerLanguage($template),
                 TemplateCategoryCatalog::whatsAppCategory((string) $template->category),
                 $components,
                 $extra,
@@ -196,7 +197,7 @@ class TemplateWhatsAppService
             $response = $this->camsClient->modifyChatappTemplate(
                 $providerCode,
                 $name,
-                CamsTemplateIdentity::language($template->language),
+                TemplateDisplayLanguageCatalog::providerLanguage($template),
                 TemplateCategoryCatalog::whatsAppCategory((string) $template->category),
                 $components,
                 $extra,
@@ -999,7 +1000,7 @@ class TemplateWhatsAppService
             $response = $this->camsClient->listTemplates([
                 'CustSpaceId' => $line->alibaba_cust_space_id,
                 'Name' => $this->normalizeName((string) $template->name),
-                'Language' => CamsTemplateIdentity::language($template->language),
+                'Language' => TemplateDisplayLanguageCatalog::providerLanguage($template),
                 'PageSize' => '10',
                 'PageIndex' => '1',
             ]);
