@@ -9,6 +9,7 @@ use App\Domains\Billing\Services\WalletService;
 use App\Domains\Campaigns\Services\CampaignTemplateParamsResolver;
 use App\Domains\Chatbot\Services\ChatbotFlowEngine;
 use App\Domains\Inbox\Jobs\SendOutboundMessageJob;
+use App\Domains\Inbox\Support\InboxConversationWrites;
 use App\Domains\Templates\Services\TemplatePreviewService;
 use App\Domains\Templates\Services\TemplateRegistryService;
 use App\Domains\Templates\Support\CamsTemplateIdentity;
@@ -25,7 +26,6 @@ use App\Models\WhatsappLine;
 use App\Support\PhoneNormalizer;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class InboxOutboundService
@@ -505,8 +505,9 @@ class InboxOutboundService
             abort_if(blank($body), 422, 'Message body is required.');
         }
 
-        $message = DB::transaction(function () use ($conversation, $body, $messageType, $metadata): Message {
+        $message = InboxConversationWrites::transaction(function () use ($conversation, $body, $messageType, $metadata): Message {
             $now = now();
+            InboxConversationWrites::lock($conversation);
 
             $message = Message::query()->create([
                 'conversation_id' => $conversation->id,

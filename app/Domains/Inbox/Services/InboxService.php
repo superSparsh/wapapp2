@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace App\Domains\Inbox\Services;
 
 use App\Domains\Billing\Services\WalletService;
+use App\Domains\Inbox\Support\InboxConversationWrites;
 use App\Domains\Inbox\Support\InboxPresenter;
 use App\Domains\Integration\Services\PhoneLineService;
 use App\Models\Contact;
 use App\Models\Conversation;
 use App\Models\WhatsappLine;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class InboxService
 {
@@ -113,7 +113,8 @@ class InboxService
     {
         $this->authorizeConversation($conversation);
 
-        DB::transaction(function () use ($conversation): void {
+        InboxConversationWrites::transaction(function () use ($conversation): void {
+            InboxConversationWrites::lock($conversation);
             $conversation->messages()->delete();
             $conversation->forceDelete();
         });

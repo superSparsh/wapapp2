@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace App\Domains\Inbox\Services;
 
+use App\Domains\Inbox\Exceptions\InboundMediaDownloadException;
 use App\Domains\Inbox\Jobs\SendOutboundMessageJob;
 use App\Domains\Inbox\Jobs\StoreInboundMediaJob;
+use App\Domains\Inbox\Support\InboxConversationWrites;
 use App\Domains\Inbox\Support\InboxInteractivePreview;
 use App\Domains\Inbox\Support\InboxPresenter;
+use App\Domains\Notifications\Jobs\SendInboxFcmPushJob;
+use App\Domains\Notifications\Services\FcmPushService;
 use App\Enums\MessageDirection;
 use App\Enums\MessageStatus;
 use App\Enums\MessageType;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\WhatsappLine;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
@@ -255,7 +258,7 @@ class InboxMessageService
 
         try {
             return $mediaService->persistInboundMessageMedia($message);
-        } catch (\App\Domains\Inbox\Exceptions\InboundMediaDownloadException $e) {
+        } catch (InboundMediaDownloadException $e) {
             Log::warning('Inbox presentMessage local media store failed', [
                 'message_id' => $message->id,
                 'error' => $e->getMessage(),
@@ -291,8 +294,9 @@ class InboxMessageService
 
         abort_if($body === '', 422, 'Message body is required.');
 
-        $message = DB::transaction(function () use ($conversation, $body): Message {
+        $message = InboxConversationWrites::transaction(function () use ($conversation, $body): Message {
             $now = now();
+            InboxConversationWrites::lock($conversation);
 
             $message = Message::query()->create([
                 'conversation_id' => $conversation->id,
@@ -319,7 +323,9 @@ class InboxMessageService
     {
         $shouldBroadcast = false;
 
-        DB::transaction(function () use ($conversation, &$shouldBroadcast): void {
+        InboxConversationWrites::transaction(function () use ($conversation, &$shouldBroadcast): void {
+            InboxConversationWrites::lock($conversation);
+
             Message::query()
                 ->where('conversation_id', $conversation->id)
                 ->where('direction', MessageDirection::Inbound)
@@ -351,8 +357,9 @@ class InboxMessageService
             return 0;
         }
 
-        return DB::transaction(function () use ($conversationIds): int {
+        return InboxConversationWrites::transaction(function () use ($conversationIds): int {
             $now = now();
+            InboxConversationWrites::lockMany($conversationIds);
 
             Message::query()
                 ->whereIn('conversation_id', $conversationIds)
@@ -388,7 +395,9 @@ class InboxMessageService
         ?string $externalMessageId = null,
         MessageType $messageType = MessageType::Text,
     ): Message {
-        $message = DB::transaction(function () use ($conversation, $body, $externalMessageId, $messageType): Message {
+        $message = InboxConversationWrites::transaction(function () use ($conversation, $body, $externalMessageId, $messageType): Message {
+            InboxConversationWrites::lock($conversation);
+
             if ($externalMessageId !== null && $externalMessageId !== '') {
                 $existing = Message::query()
                     ->where('external_message_id', $externalMessageId)
@@ -411,10 +420,10 @@ class InboxMessageService
                 'delivered_at' => $now,
             ]);
 
-            $conversation->forceFill([
+            Conversation::query()->whereKey($conversation->id)->increment('unread_count', 1, [
                 'last_message_at' => $now,
-                'unread_count' => $conversation->unread_count + 1,
-            ])->save();
+            ]);
+            $conversation->refresh();
 
             return $created;
         });
@@ -430,16 +439,16 @@ class InboxMessageService
         }
 
         try {
-            $push = app(\App\Domains\Notifications\Services\FcmPushService::class);
+            $push = app(FcmPushService::class);
             $tenantId = (string) (tenant('id') ?? '');
             if ($tenantId !== '' && $push->shouldSend()) {
-                \App\Domains\Notifications\Jobs\SendInboxFcmPushJob::dispatch(
+                SendInboxFcmPushJob::dispatch(
                     $tenantId,
                     (int) $conversation->id,
                     (int) $message->id,
                 )->afterCommit();
             } elseif ($tenantId !== '') {
-                \Illuminate\Support\Facades\Log::notice('Inbox FCM not dispatched (disabled or credentials missing)', [
+                Log::notice('Inbox FCM not dispatched (disabled or credentials missing)', [
                     'conversation_id' => $conversation->id,
                     'message_id' => $message->id,
                 ]);

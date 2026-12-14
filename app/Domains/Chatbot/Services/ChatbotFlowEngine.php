@@ -12,6 +12,7 @@ use App\Domains\Chatbot\Support\OfflineHoursEvaluator;
 use App\Domains\Chatbot\Support\OptionNodeWaitHydrator;
 use App\Domains\Chatbot\Support\TemplateMessageWaitHydrator;
 use App\Domains\Inbox\Services\InboxOutboundService;
+use App\Domains\Inbox\Support\InboxConversationWrites;
 use App\Domains\TriggerTemplate\Enums\TriggerFireResult;
 use App\Enums\ChatbotFlowStateStatus;
 use App\Enums\MessageDirection;
@@ -20,7 +21,6 @@ use App\Models\ChatbotFlow;
 use App\Models\ChatbotFlowState;
 use App\Models\Conversation;
 use App\Models\Message;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ChatbotFlowEngine
@@ -2468,7 +2468,8 @@ class ChatbotFlowEngine
 
     private function markConversationRead(Conversation $conversation): void
     {
-        DB::transaction(function () use ($conversation): void {
+        InboxConversationWrites::transaction(function () use ($conversation): void {
+            InboxConversationWrites::lock($conversation);
             $conversation->forceFill(['unread_count' => 0])->save();
         });
     }

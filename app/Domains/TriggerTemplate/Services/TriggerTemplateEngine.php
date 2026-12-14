@@ -7,6 +7,7 @@ namespace App\Domains\TriggerTemplate\Services;
 use App\Domains\Audience\Enums\ContactStatus;
 use App\Domains\Billing\Services\WalletService;
 use App\Domains\Inbox\Services\InboxOutboundService;
+use App\Domains\Inbox\Support\InboxConversationWrites;
 use App\Domains\TriggerTemplate\Enums\TriggerFireResult;
 use App\Enums\ContactOptInStatus;
 use App\Enums\MessageDirection;
@@ -16,7 +17,6 @@ use App\Models\MailList;
 use App\Models\Message;
 use App\Models\TriggerVariable;
 use App\Support\PhoneNormalizer;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class TriggerTemplateEngine
@@ -148,7 +148,8 @@ class TriggerTemplateEngine
 
     private function markConversationRead(Conversation $conversation): void
     {
-        DB::transaction(function () use ($conversation): void {
+        InboxConversationWrites::transaction(function () use ($conversation): void {
+            InboxConversationWrites::lock($conversation);
             $conversation->forceFill(['unread_count' => 0])->save();
         });
     }

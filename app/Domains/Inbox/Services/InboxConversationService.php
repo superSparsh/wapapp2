@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domains\Inbox\Services;
 
+use App\Domains\Inbox\Support\InboxConversationWrites;
 use App\Enums\ConversationStatus;
 use App\Enums\RecordStatus;
 use App\Enums\TeamMemberRole;
@@ -14,7 +15,6 @@ use App\Models\TeamMember;
 use App\Models\User;
 use App\Models\WhatsappLine;
 use App\Support\PhoneNormalizer;
-use Illuminate\Support\Facades\DB;
 
 class InboxConversationService
 {
@@ -30,7 +30,7 @@ class InboxConversationService
         }
         $linePhone = PhoneNormalizer::normalize($line->phone) ?? $line->phone;
 
-        return DB::transaction(function () use ($line, $normalizedPhone, $phoneVariants, $linePhone, $contactName): Conversation {
+        return InboxConversationWrites::transaction(function () use ($line, $normalizedPhone, $phoneVariants, $linePhone, $contactName): Conversation {
             $contact = Contact::query()
                 ->whereIn('phone', $phoneVariants)
                 ->orderByDesc('id')
