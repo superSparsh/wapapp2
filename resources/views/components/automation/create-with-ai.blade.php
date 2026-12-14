@@ -80,23 +80,29 @@
             <p class="text-sm font-semibold text-text-body">Try an example</p>
             <div class="flex flex-col gap-2" data-automation-ai-examples></div>
           </div>
-          <p id="automation-ai-error" class="hidden rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700"></p>
-          <p id="automation-ai-status" class="hidden text-sm text-text-muted"></p>
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
-            <button
-              type="button"
-              data-automation-ai-cancel
-              class="min-h-11 rounded-lg border border-divider bg-surface px-4 py-2.5 text-sm font-semibold text-text-body"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              data-automation-ai-submit
-              class="min-h-11 rounded-lg bg-green-500 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              Generate draft
-            </button>
+        </div>
+
+        <div class="mt-4 shrink-0 border-t border-divider pt-4">
+          <p id="automation-ai-error" class="mb-3 hidden rounded-lg bg-red-50 px-4 py-3 text-sm font-medium text-red-700"></p>
+          <p id="automation-ai-status" class="mb-3 hidden text-sm text-text-muted"></p>
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-xs leading-5 text-text-muted">Generate draft saves this prompt and opens the editor.</p>
+            <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+              <button
+                type="button"
+                data-automation-ai-cancel
+                class="min-h-11 rounded-lg border border-divider bg-surface px-5 py-2.5 text-sm font-semibold text-text-body"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                data-automation-ai-submit
+                class="min-h-11 rounded-lg bg-green-500 px-5 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                Generate draft
+              </button>
+            </div>
           </div>
         </div>
 
