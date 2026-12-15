@@ -8,6 +8,7 @@ use App\Domains\Api\Http\Controllers\V1\CampaignApiController;
 use App\Domains\Api\Http\Controllers\V1\DirectMessageApiController;
 use App\Domains\Api\Http\Controllers\V1\ListApiController;
 use App\Domains\Api\Http\Controllers\V1\LoginTokenApiController;
+use App\Domains\Api\Http\Controllers\V1\NewLeadApiController;
 use App\Domains\Api\Http\Controllers\V1\PartnerInboxApiController;
 use App\Domains\Api\Http\Controllers\V1\StatisticsApiController;
 use App\Domains\Api\Http\Controllers\V1\SubscriberApiController;
@@ -38,6 +39,10 @@ Route::prefix('v1')
     ->group(function (): void {
         // Auth
         Route::post('/login-token', [LoginTokenApiController::class, 'store']);
+
+        // New leads (first inbound message per conversation)
+        Route::get('/leads', [NewLeadApiController::class, 'index']);
+        Route::get('/new-leads', [NewLeadApiController::class, 'index']);
 
         // Direct message
         Route::post('/directmessage', [DirectMessageApiController::class, 'send']);

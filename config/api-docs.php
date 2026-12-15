@@ -22,6 +22,30 @@ return [
         ],
 
         [
+            'title' => 'New Leads',
+            'functions' => [
+                [
+                    'method' => 'GET',
+                    'uri' => '/api/v1/leads',
+                    'description' => 'List new leads. A new lead is the first inbound WhatsApp message of a conversation. Filter by date range with from_date and to_date.',
+                    'parameters' => [
+                        ['name' => 'from_date', 'description' => 'Start of the range. Use YYYY-MM-DD or a date-time. A date includes that full day from 00:00:00.', 'optional' => true],
+                        ['name' => 'to_date', 'description' => 'End of the range. Use YYYY-MM-DD or a date-time. A date includes that full day until 23:59:59.', 'optional' => true],
+                        ['name' => 'start_date', 'description' => 'Alias of from_date.', 'optional' => true],
+                        ['name' => 'end_date', 'description' => 'Alias of to_date.', 'optional' => true],
+                        ['name' => 'business_phone', 'description' => 'Filter by the WhatsApp business number that received the lead.', 'optional' => true],
+                        ['name' => 'phone', 'description' => 'Filter by the lead phone number.', 'optional' => true],
+                        ['name' => 'search', 'description' => 'Search name, phone, email, or first message text.', 'optional' => true],
+                        ['name' => 'per_page', 'description' => 'Results per page, maximum 100.', 'optional' => true, 'default' => '25'],
+                        ['name' => 'page', 'description' => 'Page number.', 'optional' => true, 'default' => '1'],
+                    ],
+                    'returns' => 'Paginated leads in JSON. Each lead includes name, phone, country_code, phone_e164, message, message_type, media_url, created_at, business_phone, business line details, conversation status, qualification_status, and lead_score. The same list is also available at /api/v1/new-leads.',
+                    'example' => 'curl -X GET -H "accept:application/json" -G "{base_url}/leads" -d "api_token={api_token}" -d "from_date=2026-12-01" -d "to_date=2026-12-15" -d "per_page=25" -d "page=1"',
+                ],
+            ],
+        ],
+
+        [
             'title' => 'Send to Single Subscriber',
             'functions' => [
                 [
