@@ -165,6 +165,7 @@
         <div data-validate-field class="flex flex-col gap-2">
           <input type="text" name="media_url" value="{{ old('media_url', $mediaUrl ?? '') }}" placeholder="{{ $mediaUrlPlaceholder }}" class="fd-input w-full rounded-xl border border-solid border-border bg-elevated p-3.5 text-text-muted focus:border-green-500 focus:outline-none focus:ring-1 focus:ring-green-500 @error('media_url') border-red-500 @enderror" data-header-url-input @disabled(! $useUrl || $headerType !== 'document')>
           <button type="button" data-header-insert-variable="media_url" class="fd-btn-sm w-fit rounded border border-green-500 px-3 py-2 text-sm text-green-500" @disabled(! $useUrl || $headerType !== 'document')>Select Variable</button>
+          <p class="text-xs text-text-subtle">Use a PDF variable like <code>$(invoice_pdf)</code>. WhatsApp needs a public HTTPS PDF sample when the template is submitted.</p>
           <x-ui.field-error field="media_url" />
         </div>
       </div>

@@ -396,39 +396,59 @@ class TemplateBuilderService
     {
         $payload = $template->wizardPayload();
         $header = is_array($payload['header'] ?? null) ? $payload['header'] : [];
-        $chunks = [
-            (string) ($header['text'] ?? ''),
-            (string) ($header['media_url'] ?? ''),
-        ];
+        $headerType = strtolower((string) ($header['type'] ?? 'none'));
+        $textNames = TemplateVariableSyntax::extractVariableNames((string) ($header['text'] ?? ''));
+        $mediaNames = TemplateVariableSyntax::extractVariableNames((string) ($header['media_url'] ?? ''));
 
-        $names = collect($chunks)
-            ->flatMap(fn (string $chunk) => TemplateVariableSyntax::extractVariableNames($chunk))
-            ->unique()
-            ->values()
-            ->all();
+        $mediaDataType = match ($headerType) {
+            'image', 'img' => VariableDataType::Image,
+            'video' => VariableDataType::Video,
+            'document', 'doc' => VariableDataType::Pdf,
+            default => VariableDataType::String,
+        };
 
-        $this->syncPlacementVariables($template, 'header', $names);
+        $ordered = [];
+        foreach (array_merge($textNames, $mediaNames) as $name) {
+            if (! is_string($name) || $name === '' || isset($ordered[$name])) {
+                continue;
+            }
+            $ordered[$name] = in_array($name, $mediaNames, true)
+                ? $mediaDataType
+                : VariableDataType::String;
+        }
+
+        $this->syncPlacementVariables($template, 'header', $ordered);
     }
 
     /**
-     * @param  list<string>  $names
+     * @param  list<string>|array<string, VariableDataType>  $names
      */
     private function syncPlacementVariables(Template $template, string $placement, array $names): void
     {
-        $names = collect($names)
-            ->filter(fn ($name) => is_string($name) && $name !== '')
-            ->values();
+        $typed = [];
+        foreach ($names as $key => $value) {
+            if ($value instanceof VariableDataType && is_string($key) && $key !== '') {
+                $typed[$key] = $value;
+
+                continue;
+            }
+
+            if (is_string($value) && $value !== '') {
+                $typed[$value] = VariableDataType::String;
+            }
+        }
 
         DB::table('template_variables')
             ->where('template_id', $template->id)
             ->where('placement', $placement)
             ->delete();
 
-        if ($names->isEmpty()) {
+        if ($typed === []) {
             return;
         }
 
-        foreach ($names as $index => $name) {
+        $position = 0;
+        foreach ($typed as $name => $dataType) {
             $variable = Variable::query()->firstOrCreate(
                 [
                     'name' => $name,
@@ -437,16 +457,27 @@ class TemplateBuilderService
                 ],
                 [
                     'type' => VariableType::Dynamic,
-                    'data_type' => VariableDataType::String,
+                    'data_type' => $dataType,
                     'value' => null,
                     'team_member_name' => $template->team_member_name,
                 ],
             );
 
+            // Existing string vars reused as document/image/video headers need the
+            // media data type so Example generation and send-time validation match.
+            if (
+                $dataType !== VariableDataType::String
+                && $variable->data_type === VariableDataType::String
+                && blank($variable->value)
+            ) {
+                $variable->forceFill(['data_type' => $dataType])->save();
+            }
+
             $template->variables()->attach($variable->id, [
                 'placement' => $placement,
-                'position' => $index,
+                'position' => $position,
             ]);
+            $position++;
         }
     }
 }

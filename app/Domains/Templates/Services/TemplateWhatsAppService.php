@@ -782,13 +782,30 @@ class TemplateWhatsAppService
         $bodySampleMap = TemplateVariableSyntax::mapSamplesToNames($bodyNames, $bodySamples);
 
         $headerMediaNames = TemplateVariableSyntax::extractVariableNames($headerMediaUrl);
+        $headerMediaFormat = $this->normalizeHeaderMediaFormat((string) ($payload['header']['type'] ?? 'none'));
         $linked = $template->variables->keyBy('name');
 
         $examples = [];
         foreach ($names as $name) {
             /** @var Variable|null $variable */
             $variable = $linked->get($name);
+            $isHeaderMedia = in_array($name, $headerMediaNames, true);
             $stored = filled($variable?->value) ? trim((string) $variable->value) : '';
+
+            // Meta downloads Example values for HEADER media. Local storage paths and
+            // plain strings like "Sample" cause InvalidParameter.FileUrlError.
+            if ($isHeaderMedia) {
+                if ($this->isPublicHeaderMediaSampleUrl($stored, $headerMediaFormat)) {
+                    $examples[$name] = $stored;
+
+                    continue;
+                }
+
+                $examples[$name] = $this->headerMediaSampleUrl($headerMediaFormat);
+
+                continue;
+            }
+
             if ($stored !== '') {
                 $examples[$name] = $stored;
 
@@ -803,8 +820,7 @@ class TemplateWhatsAppService
             }
 
             $dataType = $variable?->data_type;
-            $isHeaderMedia = in_array($name, $headerMediaNames, true);
-            $examples[$name] = $this->sampleValueForVariable($name, $dataType, $isHeaderMedia);
+            $examples[$name] = $this->sampleValueForVariable($name, $dataType, false, $headerMediaFormat);
         }
 
         return $examples;
@@ -813,34 +829,81 @@ class TemplateWhatsAppService
     /**
      * Legacy-style fallback sample for a named variable.
      */
-    private function sampleValueForVariable(string $name, ?VariableDataType $dataType, bool $isHeaderMedia): string
-    {
+    private function sampleValueForVariable(
+        string $name,
+        ?VariableDataType $dataType,
+        bool $isHeaderMedia,
+        string $headerMediaFormat = 'image',
+    ): string {
+        if ($isHeaderMedia) {
+            return $this->headerMediaSampleUrl($headerMediaFormat);
+        }
+
         if ($dataType instanceof VariableDataType) {
             return match ($dataType) {
                 VariableDataType::Number => (string) random_int(1000, 9999),
                 VariableDataType::Url => 'https://example.com',
-                VariableDataType::Image => 'https://whatsapp-prod-oss-bucket.oss-ap-southeast-1.aliyuncs.com/5131327716897960/rc-upload-1716962644738-2.jpg',
-                VariableDataType::Video => 'https://wapapp.tittu.in/upload/videos/1756437199_68b11acf3ee96.mp4',
-                VariableDataType::Pdf => 'https://wapapp.tittu.in/upload/docs/1756129645.pdf',
+                VariableDataType::Image => $this->headerMediaSampleUrl('image'),
+                VariableDataType::Video => $this->headerMediaSampleUrl('video'),
+                VariableDataType::Pdf => $this->headerMediaSampleUrl('document'),
                 VariableDataType::String => 'Sample',
             };
         }
 
         $lower = strtolower($name);
-        if ($isHeaderMedia || str_contains($lower, 'image') || str_contains($lower, 'img') || str_contains($lower, 'photo')) {
-            return 'https://whatsapp-prod-oss-bucket.oss-ap-southeast-1.aliyuncs.com/5131327716897960/rc-upload-1716962644738-2.jpg';
+        if (str_contains($lower, 'image') || str_contains($lower, 'img') || str_contains($lower, 'photo')) {
+            return $this->headerMediaSampleUrl('image');
         }
         if (str_contains($lower, 'video')) {
-            return 'https://wapapp.tittu.in/upload/videos/1756437199_68b11acf3ee96.mp4';
+            return $this->headerMediaSampleUrl('video');
         }
         if (str_contains($lower, 'doc') || str_contains($lower, 'pdf')) {
-            return 'https://wapapp.tittu.in/upload/docs/1756129645.pdf';
+            return $this->headerMediaSampleUrl('document');
         }
         if (str_contains($lower, 'url') || str_contains($lower, 'link')) {
             return 'https://example.com';
         }
 
         return 'Sample';
+    }
+
+    private function normalizeHeaderMediaFormat(string $headerType): string
+    {
+        $headerType = strtolower(trim($headerType));
+
+        return match ($headerType) {
+            'img' => 'image',
+            'doc' => 'document',
+            'image', 'video', 'document', 'audio' => $headerType,
+            default => 'image',
+        };
+    }
+
+    private function headerMediaSampleUrl(string $format): string
+    {
+        return match ($this->normalizeHeaderMediaFormat($format)) {
+            'video' => 'https://wapapp.tittu.in/upload/videos/1756437199_68b11acf3ee96.mp4',
+            'document' => 'https://wapapp.tittu.in/upload/docs/1756129645.pdf',
+            // WhatsApp template headers do not accept audio samples for create; fall back to image.
+            default => 'https://whatsapp-prod-oss-bucket.oss-ap-southeast-1.aliyuncs.com/5131327716897960/rc-upload-1716962644738-2.jpg',
+        };
+    }
+
+    private function isPublicHeaderMediaSampleUrl(string $url, string $format): bool
+    {
+        if ($url === '' || preg_match('#^https://#i', $url) !== 1) {
+            return false;
+        }
+
+        $path = strtolower((string) parse_url($url, PHP_URL_PATH));
+        $format = $this->normalizeHeaderMediaFormat($format);
+
+        return match ($format) {
+            'video' => (bool) preg_match('/\.(mp4|3gp)(?:$|\?)/i', $path),
+            'document' => (bool) preg_match('/\.pdf(?:$|\?)/i', $path),
+            'image' => (bool) preg_match('/\.(jpe?g|png|webp)(?:$|\?)/i', $path),
+            default => true,
+        };
     }
 
     /**

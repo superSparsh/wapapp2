@@ -39,7 +39,76 @@ final class TemplateWhatsAppLegacyParityTest extends TestCase
         $this->assertSame('Ada', $example['first_name']);
         $this->assertArrayHasKey('product_image', $example);
         $this->assertStringStartsWith('https://', $example['product_image']);
+        $this->assertMatchesRegularExpression('/\.(jpe?g|png|webp)(?:$|\?)/i', (string) parse_url($example['product_image'], PHP_URL_PATH));
         $this->assertArrayNotHasKey('body_text', $example);
+    }
+
+    #[Test]
+    public function document_header_media_example_uses_public_pdf_url(): void
+    {
+        $template = new Template([
+            'category' => 'UTILITY',
+            'payload' => array_replace_recursive(Template::defaultPayload(), [
+                'header' => [
+                    'type' => 'document',
+                    'media_url' => '$(invoice_pdf)',
+                    'use_url' => true,
+                    'doc_name' => 'invoice.pdf',
+                ],
+                'body' => [
+                    'text' => 'Your invoice is ready.',
+                ],
+            ]),
+        ]);
+        $template->setRelation('variables', collect([
+            new \App\Models\Variable([
+                'name' => 'invoice_pdf',
+                'data_type' => \App\Domains\Templates\Enums\VariableDataType::String,
+                'value' => 'Sample',
+            ]),
+        ]));
+
+        $method = new ReflectionMethod(TemplateWhatsAppService::class, 'buildExample');
+        $method->setAccessible(true);
+        $example = $method->invoke(app(TemplateWhatsAppService::class), $template);
+
+        $this->assertArrayHasKey('invoice_pdf', $example);
+        $this->assertStringStartsWith('https://', $example['invoice_pdf']);
+        $this->assertStringEndsWith('.pdf', strtolower((string) parse_url($example['invoice_pdf'], PHP_URL_PATH)));
+        $this->assertNotSame('Sample', $example['invoice_pdf']);
+    }
+
+    #[Test]
+    public function document_header_ignores_local_variable_media_paths_in_example(): void
+    {
+        $template = new Template([
+            'category' => 'UTILITY',
+            'payload' => array_replace_recursive(Template::defaultPayload(), [
+                'header' => [
+                    'type' => 'document',
+                    'media_url' => '$(brochure)',
+                    'use_url' => true,
+                ],
+                'body' => [
+                    'text' => 'Please review the brochure.',
+                ],
+            ]),
+        ]);
+        $template->setRelation('variables', collect([
+            new \App\Models\Variable([
+                'name' => 'brochure',
+                'data_type' => \App\Domains\Templates\Enums\VariableDataType::Pdf,
+                'value' => 'template-variables/sample.pdf',
+            ]),
+        ]));
+
+        $method = new ReflectionMethod(TemplateWhatsAppService::class, 'buildExample');
+        $method->setAccessible(true);
+        $example = $method->invoke(app(TemplateWhatsAppService::class), $template);
+
+        $this->assertStringStartsWith('https://', $example['brochure']);
+        $this->assertStringEndsWith('.pdf', strtolower((string) parse_url($example['brochure'], PHP_URL_PATH)));
+        $this->assertStringNotContainsString('template-variables/', $example['brochure']);
     }
 
     #[Test]
